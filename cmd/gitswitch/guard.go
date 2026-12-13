@@ -162,6 +162,10 @@ func runGuardStatus(cmd *cobra.Command) error {
 	jsonOut, _ := cmd.Flags().GetBool("json")
 	cwd, _ := os.Getwd()
 	installed := git.IsGuardHookInstalled()
+	bypass := ""
+	if installed {
+		bypass = git.RepoHooksPathOverride(cwd)
+	}
 	checkErr := checkGuard(store, cwd)
 	_, email := git.ResolveCommitEmail(cwd)
 	var nick string
@@ -171,16 +175,19 @@ func runGuardStatus(cmd *cobra.Command) error {
 
 	if jsonOut {
 		out := struct {
-			Installed bool   `json:"installed"`
-			RepoOK    bool   `json:"repo_ok"`
-			Nickname  string `json:"nickname,omitempty"`
-			Email     string `json:"email,omitempty"`
-			Error     string `json:"error,omitempty"`
+			Installed bool `json:"installed"`
+			// Set when this repo's own core.hooksPath (e.g. Husky) stops the guard running here.
+			BypassedBy string `json:"bypassed_by_hooks_path,omitempty"`
+			RepoOK     bool   `json:"repo_ok"`
+			Nickname   string `json:"nickname,omitempty"`
+			Email      string `json:"email,omitempty"`
+			Error      string `json:"error,omitempty"`
 		}{
-			Installed: installed,
-			RepoOK:    checkErr == nil,
-			Nickname:  nick,
-			Email:     email,
+			Installed:  installed,
+			BypassedBy: bypass,
+			RepoOK:     checkErr == nil,
+			Nickname:   nick,
+			Email:      email,
 		}
 		if checkErr != nil {
 			out.Error = checkErr.Error()
@@ -193,7 +200,10 @@ func runGuardStatus(cmd *cobra.Command) error {
 		return nil
 	}
 
-	if installed {
+	if installed && bypass != "" {
+		fmt.Printf("%s Pre-commit guard: installed, but NOT running in this repo — its own core.hooksPath (%s) overrides it\n", styleWarn("⚠"), bypass)
+		fmt.Println("  Wrong-author commits here are not blocked. Remove that setting or call the guard from your hook.")
+	} else if installed {
 		fmt.Printf("%s Pre-commit guard: active\n", styleOK("✓"))
 	} else {
 		fmt.Printf("%s Pre-commit guard: off (run 'gitswitch guard enable' to turn on)\n", styleWarn("⚠"))

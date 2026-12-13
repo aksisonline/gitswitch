@@ -198,3 +198,24 @@ func ResolveCommitEmail(dir string) (Scope, string) {
 	}
 	return scope, cfgEmail
 }
+
+// RepoHooksPathOverride returns the core.hooksPath set in dir's own repo config
+// (as Husky does), or "" if there is none or it already points at gitswitch's
+// hooks. A repo-level value takes precedence over the global one, so while it
+// is set git never runs the gitswitch guard in that repo.
+func RepoHooksPathOverride(dir string) string {
+	cmd := exec.Command("git", "config", "--local", "core.hooksPath")
+	cmd.Dir = dir
+	out, err := cmd.Output()
+	if err != nil {
+		return ""
+	}
+	val := strings.TrimSpace(string(out))
+	if val == "" {
+		return ""
+	}
+	if hooksDir, err := GuardHooksDir(); err == nil && filepath.Clean(ExpandPath(val)) == filepath.Clean(hooksDir) {
+		return ""
+	}
+	return val
+}

@@ -439,7 +439,19 @@ use 'gitswitch login'.`,
 		signKey, _ := cmd.Flags().GetString("sign-key")
 		sshKey, _ := cmd.Flags().GetString("ssh-key")
 		ghUser, _ := cmd.Flags().GetString("gh-user")
+		if force, _ := cmd.Flags().GetBool("force"); force {
+			if _, err := store.Get(args[0]); err == nil {
+				if err := store.Update(args[0], storage.Profile{Nickname: args[0], UserName: args[1], Email: args[2], SignKey: signKey, SSHKey: sshKey, GHUser: ghUser}); err != nil {
+					return err
+				}
+				fmt.Printf("%s Profile '%s' replaced\n", styleOK("✓"), args[0])
+				return nil
+			}
+		}
 		if err := store.Add(args[0], args[1], args[2], signKey, sshKey, ghUser); err != nil {
+			if strings.Contains(err.Error(), "already exists") {
+				return fmt.Errorf("%w — pass --force to replace it", err)
+			}
 			return err
 		}
 		fmt.Printf("%s Profile '%s' added\n", styleOK("✓"), args[0])
@@ -819,8 +831,9 @@ func promptInstallTool(label string, t *prereqs.ToolCheck, yes bool) error {
 var pinCmd = &cobra.Command{
 	Use:   "pin [nickname]",
 	Short: "Always use a profile in this repo",
-	Long: "Pin an identity to this repo — writes it to the repo's local git config and\n" +
-		"switches the gh CLI to the matching account.\n\n" +
+	Long: "Pin an identity to this repo — writes it to the repo's local git config. The gh\n" +
+		"CLI follows it per command (through Session Isolation), so gh's global\n" +
+		"account is not changed.\n\n" +
 		"With no nickname, adopts the identity the repo already has in its local git\n" +
 		"config (useful for repos configured by hand before gitswitch).\n\n" +
 		"Requires Session Isolation — turned on automatically if it's off.",
@@ -864,17 +877,15 @@ var pinCmd = &cobra.Command{
 			fmt.Printf("Adopted this repo's existing identity <%s>\n", existing)
 		}
 
-		warn, err := applyProfile(git.New(false), p)
-		if err != nil {
+		// Git config only: the gh wrapper resolves this repo's account per call,
+		// so `gh auth switch` (a machine-wide change) is never needed here.
+		if err := applyGitConfig(git.New(false), p); err != nil {
 			return err
 		}
 		if err := history.Pin(repoKey, p.Nickname); err != nil {
 			return err
 		}
-		if warn != "" {
-			fmt.Printf("warning: %s\n", warn)
-		}
-		fmt.Printf("%s Pinned '%s' to this repo — %s <%s> (local git config; global identity unchanged)\n",
+		fmt.Printf("%s Pinned '%s' to this repo — %s <%s> (local git config; global git identity and gh account unchanged)\n",
 			styleOK("✓"), p.Nickname, p.UserName, p.Email)
 		xcodeAutoBind(cwd, p)
 		return nil
@@ -955,7 +966,7 @@ var recordCmd = &cobra.Command{
 		// Toggle: Utilities tab, or storage.Prefs.AutoPinDisabled.
 		if count == history.AutoPinThreshold {
 			if prefs, err := store.LoadPrefs(); err == nil && !prefs.AutoPinDisabled {
-				if _, err := applyProfile(git.New(false), active); err == nil {
+				if err := applyGitConfig(git.New(false), active); err == nil {
 					_ = history.Pin(repoKey, active.Nickname)
 				}
 			}
@@ -1471,7 +1482,9 @@ gh when they are missing.`,
 			fmt.Printf("  %s  Session Isolation off — bare `gh` commands use gh's single global account, and `gitswitch pin` has no effect\n", warn)
 		}
 
-		if guardInstalled {
+		if cwd, _ := os.Getwd(); guardInstalled && git.RepoHooksPathOverride(cwd) != "" {
+			fmt.Printf("  %s  Pre-commit guard is bypassed in this repo — its own core.hooksPath (%s) overrides it\n", warn, git.RepoHooksPathOverride(cwd))
+		} else if guardInstalled {
 			fmt.Printf("  %s  Pre-commit guard active (blocks wrong-author commits)\n", ok)
 		} else {
 			fmt.Printf("  %s  Pre-commit guard off — wrong-author commits are not blocked (run: gitswitch guard enable)\n", warn)
@@ -1559,6 +1572,7 @@ func main() {
 	//   -q, --quiet  no output on success
 	addCmd.Flags().String("sign-key", "", "Signing key: GPG key ID, or SSH key path for gpg.format=ssh")
 	addCmd.Flags().String("ssh-key", "", "SSH private key path, e.g. ~/.ssh/id_work (sets core.sshCommand)")
+	addCmd.Flags().Bool("force", false, "Replace the profile if the nickname already exists")
 	addCmd.Flags().String("gh-user", "", "GitHub username, so the gh CLI switches account with the profile")
 	switchCmd.Flags().BoolP("quiet", "q", false, "Print nothing on success")
 	currentCmd.Flags().Bool("short", false, "Output nickname and email tab-separated (for Starship and scripts)")

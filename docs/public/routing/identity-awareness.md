@@ -89,7 +89,7 @@ gitswitch guard status          # check hook + whether this repo passes (--json 
 gitswitch guard disable         # remove hook and restore any previous core.hooksPath
 ```
 
-It installs a global `core.hooksPath` wrapper (`~/.config/gitswitch/hooks/pre-commit`) that chains into any previous global hooks directory and each repo's own `.git/hooks/pre-commit`, so Husky, lefthook, and `pre-commit` keep running normally.
+It installs a global `core.hooksPath` wrapper (`~/.config/gitswitch/hooks/pre-commit`) that chains into any previous global hooks directory and each repo's own `.git/hooks/pre-commit`, so Husky, lefthook, and `pre-commit` keep running normally. One exception: a repo that sets its *own* `core.hooksPath` (Husky v5+ does) overrides the global one, so the guard doesn't run there — `gitswitch guard status` and `gitswitch doctor` warn when that's the case.
 
 A commit is refused when:
 - No `user.email` is configured in git

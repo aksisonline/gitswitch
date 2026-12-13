@@ -106,11 +106,71 @@ func (c *Config) SetSSHKey(keyPath string) error {
 		return nil
 	}
 	expanded := ExpandPath(keyPath)
-	sshCmd := fmt.Sprintf("ssh -i %s -o IdentitiesOnly=yes", expanded)
+	sshCmd := fmt.Sprintf("ssh -i %s -o IdentitiesOnly=yes", quoteIfNeeded(expanded))
 	if err := exec.Command("git", "config", c.scope(), "core.sshCommand", sshCmd).Run(); err != nil {
 		return fmt.Errorf("set core.sshCommand: %w", err)
 	}
 	return nil
+}
+
+// quoteIfNeeded makes s safe to embed in core.sshCommand, which git runs through
+// the shell. Plain paths are left as they are; anything with a space or other
+// shell-special character is single-quoted.
+func quoteIfNeeded(s string) string {
+	if s != "" && !strings.ContainsAny(s, " \t\n'\"\\$`;&|<>()*?[]{}!#~") {
+		return s
+	}
+	return shellQuote(s)
+}
+
+// splitShellWords splits a command line the way a POSIX shell would for the
+// simple cases gitswitch writes: whitespace-separated words, with single quotes,
+// double quotes and backslash escapes.
+func splitShellWords(s string) []string {
+	var words []string
+	var cur strings.Builder
+	inWord := false
+	var quote rune
+	rs := []rune(s)
+	for i := 0; i < len(rs); i++ {
+		r := rs[i]
+		switch {
+		case quote == '\'':
+			if r == '\'' {
+				quote = 0
+			} else {
+				cur.WriteRune(r)
+			}
+		case quote == '"':
+			if r == '"' {
+				quote = 0
+			} else if r == '\\' && i+1 < len(rs) && strings.ContainsRune("\"\\$`", rs[i+1]) {
+				i++
+				cur.WriteRune(rs[i])
+			} else {
+				cur.WriteRune(r)
+			}
+		case r == '\'' || r == '"':
+			quote, inWord = r, true
+		case r == '\\' && i+1 < len(rs):
+			i++
+			cur.WriteRune(rs[i])
+			inWord = true
+		case r == ' ' || r == '\t' || r == '\n':
+			if inWord {
+				words = append(words, cur.String())
+				cur.Reset()
+				inWord = false
+			}
+		default:
+			cur.WriteRune(r)
+			inWord = true
+		}
+	}
+	if inWord {
+		words = append(words, cur.String())
+	}
+	return words
 }
 
 // IsGitInstalled checks if git is available on PATH.
@@ -162,7 +222,7 @@ func (c *Config) GetSSHKey() string {
 	if err != nil {
 		return ""
 	}
-	parts := strings.Fields(strings.TrimSpace(string(out)))
+	parts := splitShellWords(strings.TrimSpace(string(out)))
 	for i, p := range parts {
 		if p == "-i" && i+1 < len(parts) {
 			return parts[i+1]
