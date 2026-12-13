@@ -104,6 +104,7 @@ gitswitch add <nickname> <user-name> <email> [flags]
 |---|---|
 | `--ssh-key <path>` | Private key path. Sets `core.sshCommand` to `ssh -i <path> -o IdentitiesOnly=yes` on switch. |
 | `--sign-key <key>` | GPG key ID **or** an SSH key. Sets `user.signingkey`, plus `gpg.format=ssh` for SSH keys. |
+| `--force` | Replace the profile if the nickname already exists (without it, `add` refuses). |
 | `--gh-user <username>` | GitHub username. Runs `gh auth switch --user <username>` on switch (best-effort). |
 
 ```bash
@@ -201,7 +202,7 @@ Removes those keys from the repo's local config; the repo falls back to your glo
 
 ## `guard`
 
-Refuses a commit whose author doesn't match the right gitswitch profile *before* it enters history. Installs a global pre-commit hook (`git config --global core.hooksPath`) that chains into any existing global hooks path and each repo's own hooks, so Husky, lefthook and `pre-commit` keep working.
+Refuses a commit whose author doesn't match the right gitswitch profile *before* it enters history. Installs a global pre-commit hook (`git config --global core.hooksPath`) that chains into any existing global hooks path and each repo's own hooks, so Husky, lefthook and `pre-commit` keep working. A repo that sets its own `core.hooksPath` overrides the global one and bypasses the guard; `guard status` and `doctor` warn when that's the case.
 
 ```bash
 gitswitch guard enable    # install the hook

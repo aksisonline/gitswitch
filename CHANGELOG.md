@@ -23,6 +23,10 @@ Format: `[version] — date — summary`
 - **`gitswitch doctor` spots duplicate installs** — it warns when two copies of gitswitch are on your PATH, the usual reason an upgrade seems to do nothing.
 
 ### Bug Fixes
+- **SSH key paths with spaces now work** — a key like `~/my keys/id_work` was split in two when git ran it, so pushes failed even though the switch said it worked (the path is now quoted in `core.sshCommand`).
+- **`gitswitch add` no longer clashes silently with an existing nickname** — it stops and tells you to pass `--force` if you really mean to replace the profile.
+- **The pre-commit guard now tells you when it isn't running** — repos that set their own hooks folder (Husky does this) skip the guard, and `gitswitch guard status` and `gitswitch doctor` now warn instead of saying "active".
+- **Pinning a repo no longer changes your `gh` account everywhere** — `pin` used to flip the GitHub CLI's machine-wide account, so unrelated repos could pick up the wrong token; the pinned repo now gets its account per command instead.
 - **The screen no longer jumps around** — status messages, toggles, the update notice and changing tabs used to resize or move the whole panel; everything now stays put.
 - **The update prompt no longer appears under your keystroke** — it only opens by itself before you've pressed anything, and "not now" is remembered for that release (press `u` when you're ready).
 - **Utilities and Settings now show what happened** — result messages such as "pre-commit guard enabled" were being set but never displayed on those tabs.
