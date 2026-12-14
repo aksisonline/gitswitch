@@ -217,6 +217,9 @@ func (s *Store) Save(profiles []Profile) error {
 }
 
 func (s *Store) Add(nickname, userName, email, signKey, sshKey, ghUser string) error {
+	if err := ValidateProfile(nickname, userName, email, sshKey); err != nil {
+		return err
+	}
 	profiles, err := s.Load()
 	if err != nil {
 		return err
@@ -238,6 +241,9 @@ func (s *Store) Add(nickname, userName, email, signKey, sshKey, ghUser string) e
 }
 
 func (s *Store) Update(nickname string, updated Profile) error {
+	if err := ValidateProfile(updated.Nickname, updated.UserName, updated.Email, updated.SSHKey); err != nil {
+		return err
+	}
 	profiles, err := s.Load()
 	if err != nil {
 		return err

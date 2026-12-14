@@ -195,6 +195,9 @@ func completeLogin(host, nickname string) error {
 	}
 
 	if err := store.Add(nickname, name, email, "", "", acct.Login); err != nil {
+		if !strings.Contains(err.Error(), "already exists") {
+			return fmt.Errorf("%w (use 'gitswitch login --profile <nickname>' to pick another nickname)", err)
+		}
 		// Profile exists — merge fresh login fields, keep SSH/GPG keys.
 		existing, _ := store.Get(nickname)
 		_ = store.Update(nickname, mergeOAuthUpdate(existing, storage.Profile{
@@ -530,10 +533,22 @@ var removeCmd = &cobra.Command{
 	Args:              exactArgs(1),
 	ValidArgsFunction: completeNicknames,
 	RunE: func(cmd *cobra.Command, args []string) error {
+		p, err := store.Get(args[0])
+		if err != nil {
+			return err
+		}
 		if err := store.Remove(args[0]); err != nil {
 			return err
 		}
 		fmt.Printf("%s Profile '%s' removed\n", styleOK("✓"), args[0])
+		if p.Active {
+			// Nothing else is active now, so don't leave this identity behind in
+			// global git config where commits would keep using it.
+			if err := git.New(true).ClearIdentity(); err != nil {
+				return err
+			}
+			fmt.Printf("  It was the active profile — cleared its name, email and keys from global git config.\n  Run 'gitswitch switch <nickname>' to pick another.\n")
+		}
 		return nil
 	},
 }
@@ -769,7 +784,7 @@ checked the result.`,
 			return err
 		}
 		if !git.IsWorkingTreeClean() {
-			return fmt.Errorf("working tree not clean — commit or stash changes before reauthoring")
+			return fmt.Errorf("tracked files have uncommitted changes — commit or stash them before reauthoring (untracked files are fine)")
 		}
 		base := git.ResolveReauthorBase(args[0])
 
@@ -1524,6 +1539,17 @@ gh when they are missing.`,
 }
 
 func main() {
+	storage.IsReservedNickname = func(n string) bool {
+		if n == "help" || n == "completion" {
+			return true
+		}
+		for _, c := range rootCmd.Commands() {
+			if c.Name() == n || c.HasAlias(n) {
+				return true
+			}
+		}
+		return false
+	}
 	tui.AfterSwitch = func(p storage.Profile) { xcodeAutoSync(&p) }
 	// Help lists commands in the order they are added here — the order a new
 	// user needs them — rather than alphabetically.

@@ -23,6 +23,9 @@ Format: `[version] — date — summary`
 - **`gitswitch doctor` spots duplicate installs** — it warns when two copies of gitswitch are on your PATH, the usual reason an upgrade seems to do nothing.
 
 ### Bug Fixes
+- **Typos in a new profile are caught up front** — `add` (and the add/edit form) now rejects an email that isn't one, an empty name, an SSH key file that doesn't exist, and nicknames that are command words like `shell` or `list` (which used to run the command instead of switching).
+- **Removing the active profile no longer leaves it behind** — its name, email and keys are cleared from your global git settings so later commits don't quietly keep using it.
+- **`reauthor` copes with untracked files and empty commits** — a stray untracked file no longer blocks it, empty commits are rewritten too, and if the rewrite fails your history is put back exactly as it was instead of being left half-finished.
 - **SSH key paths with spaces now work** — a key like `~/my keys/id_work` was split in two when git ran it, so pushes failed even though the switch said it worked (the path is now quoted in `core.sshCommand`).
 - **`gitswitch add` no longer clashes silently with an existing nickname** — it stops and tells you to pass `--force` if you really mean to replace the profile.
 - **The pre-commit guard now tells you when it isn't running** — repos that set their own hooks folder (Husky does this) skip the guard, and `gitswitch guard status` and `gitswitch doctor` now warn instead of saying "active".

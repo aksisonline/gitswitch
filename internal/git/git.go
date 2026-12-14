@@ -673,10 +673,11 @@ func isUnsetNothingErr(err error) bool {
 	return false
 }
 
-// IsWorkingTreeClean reports whether there are no staged or unstaged changes.
+// IsWorkingTreeClean reports whether there are no staged or unstaged changes to
+// tracked files. Untracked files don't matter: a rebase leaves them alone.
 // Reauthor requires this since it rebases.
 func IsWorkingTreeClean() bool {
-	out, err := exec.Command("git", "status", "--porcelain").Output()
+	out, err := exec.Command("git", "status", "--porcelain", "--untracked-files=no").Output()
 	return err == nil && strings.TrimSpace(string(out)) == ""
 }
 
@@ -695,7 +696,7 @@ func ResolveReauthorBase(arg string) string {
 // fromEmail is empty, every commit in range is rewritten. Requires a clean
 // working tree since it runs a non-interactive rebase.
 func Reauthor(base, fromEmail, name, email string) error {
-	amend := fmt.Sprintf("GIT_COMMITTER_NAME=%s GIT_COMMITTER_EMAIL=%s git commit --amend --author=%s --no-edit --no-verify",
+	amend := fmt.Sprintf("GIT_COMMITTER_NAME=%s GIT_COMMITTER_EMAIL=%s git commit --amend --author=%s --no-edit --no-verify --allow-empty",
 		shellQuote(name), shellQuote(email), shellQuote(fmt.Sprintf("%s <%s>", name, email)))
 
 	var script string
@@ -709,7 +710,16 @@ func Reauthor(base, fromEmail, name, email string) error {
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
 	if err := cmd.Run(); err != nil {
-		return fmt.Errorf("rebase failed (repo left mid-rebase — run 'git rebase --abort' to undo): %w", err)
+		// Never leave the repo stuck mid-rebase: put it back as it was.
+		_ = exec.Command("git", "rebase", "--abort").Run()
+		for _, d := range []string{"rebase-merge", "rebase-apply"} {
+			if out, e := exec.Command("git", "rev-parse", "--git-path", d).Output(); e == nil {
+				if _, statErr := os.Stat(strings.TrimSpace(string(out))); statErr == nil {
+					return fmt.Errorf("rebase failed and could not be aborted — run 'git rebase --abort': %w", err)
+				}
+			}
+		}
+		return fmt.Errorf("rebase failed — your history was left unchanged: %w", err)
 	}
 	return nil
 }
