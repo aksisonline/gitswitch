@@ -7,6 +7,8 @@ Format: `[version] — date — summary`
 
 ## [Unreleased]
 
+## [v0.6.1] — 2026-12-16
+
 ### Bug Fixes
 - **SSH keys in a folder with a space in its name now work** — if your key lived somewhere like `~/my keys/id_work`, every push over SSH failed even though switching profiles said it succeeded; the path is now written the way git expects, so the key is found.
 - **Pinning a repo no longer changes your GitHub CLI account everywhere** — `gitswitch pin` used to flip the one account `gh` uses on your whole machine, so another repo or terminal could suddenly run `gh` commands as the wrong person; now only the pinned repo uses its account (pins rely on Session Isolation, which `pin` turns on for you).
