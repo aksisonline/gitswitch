@@ -106,11 +106,71 @@ func (c *Config) SetSSHKey(keyPath string) error {
 		return nil
 	}
 	expanded := ExpandPath(keyPath)
-	sshCmd := fmt.Sprintf("ssh -i %s -o IdentitiesOnly=yes", expanded)
+	sshCmd := fmt.Sprintf("ssh -i %s -o IdentitiesOnly=yes", quoteIfNeeded(expanded))
 	if err := exec.Command("git", "config", c.scope(), "core.sshCommand", sshCmd).Run(); err != nil {
 		return fmt.Errorf("set core.sshCommand: %w", err)
 	}
 	return nil
+}
+
+// quoteIfNeeded makes s safe to embed in core.sshCommand, which git runs through
+// the shell. Plain paths are left as they are; anything with a space or other
+// shell-special character is single-quoted.
+func quoteIfNeeded(s string) string {
+	if s != "" && !strings.ContainsAny(s, " \t\n'\"\\$`;&|<>()*?[]{}!#~") {
+		return s
+	}
+	return shellQuote(s)
+}
+
+// splitShellWords splits a command line the way a POSIX shell would for the
+// simple cases gitswitch writes: whitespace-separated words, with single quotes,
+// double quotes and backslash escapes.
+func splitShellWords(s string) []string {
+	var words []string
+	var cur strings.Builder
+	inWord := false
+	var quote rune
+	rs := []rune(s)
+	for i := 0; i < len(rs); i++ {
+		r := rs[i]
+		switch {
+		case quote == '\'':
+			if r == '\'' {
+				quote = 0
+			} else {
+				cur.WriteRune(r)
+			}
+		case quote == '"':
+			if r == '"' {
+				quote = 0
+			} else if r == '\\' && i+1 < len(rs) && strings.ContainsRune("\"\\$`", rs[i+1]) {
+				i++
+				cur.WriteRune(rs[i])
+			} else {
+				cur.WriteRune(r)
+			}
+		case r == '\'' || r == '"':
+			quote, inWord = r, true
+		case r == '\\' && i+1 < len(rs):
+			i++
+			cur.WriteRune(rs[i])
+			inWord = true
+		case r == ' ' || r == '\t' || r == '\n':
+			if inWord {
+				words = append(words, cur.String())
+				cur.Reset()
+				inWord = false
+			}
+		default:
+			cur.WriteRune(r)
+			inWord = true
+		}
+	}
+	if inWord {
+		words = append(words, cur.String())
+	}
+	return words
 }
 
 // IsGitInstalled checks if git is available on PATH.
@@ -162,7 +222,7 @@ func (c *Config) GetSSHKey() string {
 	if err != nil {
 		return ""
 	}
-	parts := strings.Fields(strings.TrimSpace(string(out)))
+	parts := splitShellWords(strings.TrimSpace(string(out)))
 	for i, p := range parts {
 		if p == "-i" && i+1 < len(parts) {
 			return parts[i+1]
@@ -613,10 +673,11 @@ func isUnsetNothingErr(err error) bool {
 	return false
 }
 
-// IsWorkingTreeClean reports whether there are no staged or unstaged changes.
+// IsWorkingTreeClean reports whether there are no staged or unstaged changes to
+// tracked files. Untracked files don't matter: a rebase leaves them alone.
 // Reauthor requires this since it rebases.
 func IsWorkingTreeClean() bool {
-	out, err := exec.Command("git", "status", "--porcelain").Output()
+	out, err := exec.Command("git", "status", "--porcelain", "--untracked-files=no").Output()
 	return err == nil && strings.TrimSpace(string(out)) == ""
 }
 
@@ -635,7 +696,7 @@ func ResolveReauthorBase(arg string) string {
 // fromEmail is empty, every commit in range is rewritten. Requires a clean
 // working tree since it runs a non-interactive rebase.
 func Reauthor(base, fromEmail, name, email string) error {
-	amend := fmt.Sprintf("GIT_COMMITTER_NAME=%s GIT_COMMITTER_EMAIL=%s git commit --amend --author=%s --no-edit --no-verify",
+	amend := fmt.Sprintf("GIT_COMMITTER_NAME=%s GIT_COMMITTER_EMAIL=%s git commit --amend --author=%s --no-edit --no-verify --allow-empty",
 		shellQuote(name), shellQuote(email), shellQuote(fmt.Sprintf("%s <%s>", name, email)))
 
 	var script string
@@ -649,7 +710,16 @@ func Reauthor(base, fromEmail, name, email string) error {
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
 	if err := cmd.Run(); err != nil {
-		return fmt.Errorf("rebase failed (repo left mid-rebase — run 'git rebase --abort' to undo): %w", err)
+		// Never leave the repo stuck mid-rebase: put it back as it was.
+		_ = exec.Command("git", "rebase", "--abort").Run()
+		for _, d := range []string{"rebase-merge", "rebase-apply"} {
+			if out, e := exec.Command("git", "rev-parse", "--git-path", d).Output(); e == nil {
+				if _, statErr := os.Stat(strings.TrimSpace(string(out))); statErr == nil {
+					return fmt.Errorf("rebase failed and could not be aborted — run 'git rebase --abort': %w", err)
+				}
+			}
+		}
+		return fmt.Errorf("rebase failed — your history was left unchanged: %w", err)
 	}
 	return nil
 }

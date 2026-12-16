@@ -7,6 +7,19 @@ Format: `[version] — date — summary`
 
 ## [Unreleased]
 
+### Bug Fixes
+- **SSH keys in a folder with a space in its name now work** — if your key lived somewhere like `~/my keys/id_work`, every push over SSH failed even though switching profiles said it succeeded; the path is now written the way git expects, so the key is found.
+- **Pinning a repo no longer changes your GitHub CLI account everywhere** — `gitswitch pin` used to flip the one account `gh` uses on your whole machine, so another repo or terminal could suddenly run `gh` commands as the wrong person; now only the pinned repo uses its account (pins rely on Session Isolation, which `pin` turns on for you).
+- **The commit guard now tells you when it isn't protecting a repo** — a repo that brings its own hooks folder (Husky does this) quietly switches the guard off there, yet `guard status` still said "active"; `guard status` and `doctor` now warn you about that repo (the docs explain it too).
+- **Profiles with bad details are refused when you add them** — an email that isn't an email, a blank name, or an SSH key file that doesn't exist used to be accepted and cause confusing errors later; you now get a clear message right away, in both `gitswitch add` and the add/edit form.
+- **You can no longer name a profile after a gitswitch command** — a profile called `shell` or `list` could never be switched to, because `gitswitch shell` runs setup instead; those names are now refused with a suggestion to pick another.
+- **Removing the profile you're currently using no longer leaves it behind** — its name, email and SSH key used to stay in your global git settings, so new commits kept using an account you'd just deleted; they're now cleared and gitswitch tells you to switch to another profile.
+- **`gitswitch add` can replace an existing profile** — it still refuses a nickname that's already taken, but now tells you to add `--force` to overwrite it instead of making you remove and re-add.
+- **`gitswitch reauthor` is no longer thrown by untracked files** — a stray new file in your folder used to make it refuse with "not clean"; only uncommitted changes to files git already tracks now block it.
+- **`gitswitch reauthor` handles empty commits and failures safely** — an empty commit in the range used to make it fail partway, and a failure left your repo stuck mid-rebase; empty commits are now rewritten like any other, and if anything goes wrong your history is put back exactly as it was.
+
+## [v0.6.0] — 2026-11-13
+
 ### What's New
 - **The app now fits any terminal window** — every screen tightens to fit a small window instead of running off the edge or wrapping (works down to 44 columns × 12 rows; anything smaller shows a short notice).
 - **A clearer first-run setup** — setup shows which step you're on, checks for git and the GitHub CLI up front, ticks off what it scans as it goes, and finishes with a "try next" screen.
@@ -23,6 +36,8 @@ Format: `[version] — date — summary`
 - **`gitswitch doctor` spots duplicate installs** — it warns when two copies of gitswitch are on your PATH, the usual reason an upgrade seems to do nothing.
 
 ### Bug Fixes
+- **The pre-commit guard now tells you when it isn't running** — repos that set their own hooks folder (Husky does this) skip the guard, and `gitswitch guard status` and `gitswitch doctor` now warn instead of saying "active".
+- **Pinning a repo no longer changes your `gh` account everywhere** — `pin` used to flip the GitHub CLI's machine-wide account, so unrelated repos could pick up the wrong token; the pinned repo now gets its account per command instead.
 - **The screen no longer jumps around** — status messages, toggles, the update notice and changing tabs used to resize or move the whole panel; everything now stays put.
 - **The update prompt no longer appears under your keystroke** — it only opens by itself before you've pressed anything, and "not now" is remembered for that release (press `u` when you're ready).
 - **Utilities and Settings now show what happened** — result messages such as "pre-commit guard enabled" were being set but never displayed on those tabs.

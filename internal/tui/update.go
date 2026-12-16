@@ -1008,14 +1008,12 @@ func (m Model) pinProfileCmd(p storage.Profile) tea.Cmd {
 		if err := cfg.SetSSHKey(p.SSHKey); err != nil {
 			return pinDoneMsg{err: err}
 		}
-		var warnings []string
-		if w := git.SwitchGHUser(p.GHUser); w != "" {
-			warnings = append(warnings, w)
-		}
+		// No `gh auth switch` here: the gh wrapper resolves this repo's account
+		// per command, and switching would change gh's account machine-wide.
 		if err := history.Pin(m.repoKey, p.Nickname); err != nil {
 			return pinDoneMsg{err: err}
 		}
-		return pinDoneMsg{profile: &p, warnings: warnings, isolationEnabled: !wasEnabled}
+		return pinDoneMsg{profile: &p, isolationEnabled: !wasEnabled}
 	}
 }
 
