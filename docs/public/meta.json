@@ -48,10 +48,6 @@
       "items": ["cli/commands", "cli/profiles", "cli/config", "cli/channels"]
     },
     {
-      "label": "Extras",
-      "items": ["extras/arcade"]
-    },
-    {
       "label": "Help",
       "items": ["troubleshooting"]
     }

@@ -1230,6 +1230,10 @@ func (m Model) handleMouse(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
 			if l := m.settingsItems(); z.idx < len(l) {
 				m.settingsFocus = l[z.idx]
 			}
+		case m.state == StateEditorPick && z.kind == zChoice:
+			if i := m.editorWindowStart(len(m.editorOptions)) + z.idx; i < len(m.editorOptions) {
+				m.editorFocus = i
+			}
 		case z.kind == zChoice && (m.state == StateWizardWelcome || m.state == StateWizardAddMore):
 			m.wizardStep = z.idx
 		case z.kind == zImport && m.state == StateWizardImport:
@@ -1271,9 +1275,11 @@ func (m Model) handleMouse(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
 		return m, nil
 
 	case StateEditorPick:
-		if onZone && z.kind == zChoice && z.idx < len(m.editorOptions) {
-			m.editorFocus = z.idx
-			return m.pickEditor()
+		if onZone && z.kind == zChoice {
+			if i := m.editorWindowStart(len(m.editorOptions)) + z.idx; i < len(m.editorOptions) {
+				m.editorFocus = i
+				return m.pickEditor()
+			}
 		}
 		if hitLabel(editorCancel) {
 			m.state = StateList

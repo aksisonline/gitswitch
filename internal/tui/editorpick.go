@@ -64,6 +64,14 @@ func (m Model) visibleEditorRows() int {
 	return max(1, min(len(m.editorOptions), m.height-11))
 }
 
+// editorWindowStart is the index of the first editor shown when the list is
+// taller than the screen. Mouse zones are numbered within the window, so the
+// hover and click handlers add this back to get the real editor index.
+func (m Model) editorWindowStart(total int) int {
+	n := m.visibleEditorRows()
+	return min(max(m.editorFocus-n+1, 0), max(total-n, 0))
+}
+
 func (m Model) drawEditorPick(c *canvas) {
 	opts := m.editorOptions
 	if len(opts) == 0 { // e.g. rendered in tests before a pick starts
@@ -75,7 +83,7 @@ func (m Model) drawEditorPick(c *canvas) {
 	c.add("  " + lipgloss.NewStyle().Foreground(colorPurple).Bold(true).Render("Open config.yaml with which editor?"))
 	c.gap()
 	n := m.visibleEditorRows()
-	start := min(max(m.editorFocus-n+1, 0), max(len(opts)-n, 0))
+	start := m.editorWindowStart(len(opts))
 	choices := make([]choiceView, 0, n)
 	for _, o := range opts[start:min(start+n, len(opts))] {
 		choices = append(choices, choiceView{icon: "✎", label: o.label})

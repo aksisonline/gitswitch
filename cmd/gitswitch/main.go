@@ -717,10 +717,11 @@ For just the version number, with no network access, use 'gitswitch --version'.`
 }
 
 var pacmanCmd = &cobra.Command{
-	Use:   "pacman",
-	Short: "Toggle arcade mode for the profile picker",
-	Long:  "Toggles arcade mode — a retro skin for the profile picker — and opens it. Run it again to turn it back off.",
-	Args:  noArgs,
+	Use:    "pacman",
+	Hidden: true, // easter egg, like snake: kept out of help, docs and completion
+	Short:  "Toggle arcade mode for the profile picker",
+	Long:   "Toggles arcade mode — a retro skin for the profile picker — and opens it. Run it again to turn it back off.",
+	Args:   noArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		if err := ensureInitialized(); err != nil {
 			return err
@@ -1578,7 +1579,7 @@ func main() {
 	for _, c := range []*cobra.Command{versionCmd, upgradeCmd, betaCmd, stableCmd} {
 		c.GroupID = "channels"
 	}
-	for _, c := range []*cobra.Command{reauthorCmd, skillsCmd, pacmanCmd} {
+	for _, c := range []*cobra.Command{reauthorCmd, skillsCmd} {
 		c.GroupID = "extras"
 	}
 	rootCmd.SetHelpCommandGroupID("extras")
