@@ -93,6 +93,8 @@ func (m Model) screenAt(d int) screen {
 		m.drawWizardDone(c)
 	case StateShellConfirm:
 		m.drawShellConfirm(c)
+	case StateEditorPick:
+		m.drawEditorPick(c)
 	default:
 		score()
 		switch {

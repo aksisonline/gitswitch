@@ -254,6 +254,9 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if m.state == StateShellConfirm {
 		return m.updateShellConfirm(msg)
 	}
+	if m.state == StateEditorPick {
+		return m.updateEditorPick(msg)
+	}
 	if m.aliasEditing {
 		if km, ok := msg.(tea.KeyMsg); ok {
 			switch km.String() {
@@ -564,15 +567,13 @@ func (m Model) updateList(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case 2: // Settings
 			switch m.settingsFocus {
 			case 0:
-				return m, m.openConfigEditor()
+				return m.startEditorPick()
 			case 1:
 				if !m.arcadeMode {
 					m.cycleTheme(1)
 				}
 			case 2:
 				return m.toggleAlias()
-			case 3:
-				m.cycleEditor(1)
 			}
 		}
 	case "a":
@@ -597,7 +598,7 @@ func (m Model) updateList(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m.startAliasEdit()
 		}
 		if m.tabIndex == 2 && m.settingsFocus == 0 {
-			return m, m.openConfigEditor()
+			return m.startEditorPick()
 		}
 		if m.tabIndex != 0 || len(m.profiles) == 0 {
 			break
@@ -631,14 +632,10 @@ func (m Model) updateList(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case "left", "h":
 		if !m.arcadeMode && m.tabIndex == 2 && m.settingsFocus == 1 {
 			m.cycleTheme(-1)
-		} else if m.tabIndex == 2 && m.settingsFocus == 3 {
-			m.cycleEditor(-1)
 		}
 	case "right", "l":
 		if !m.arcadeMode && m.tabIndex == 2 && m.settingsFocus == 1 {
 			m.cycleTheme(1)
-		} else if m.tabIndex == 2 && m.settingsFocus == 3 {
-			m.cycleEditor(1)
 		}
 	case "v":
 		if m.tabIndex == 0 {
@@ -1273,6 +1270,16 @@ func (m Model) handleMouse(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
 		}
 		return m, nil
 
+	case StateEditorPick:
+		if onZone && z.kind == zChoice && z.idx < len(m.editorOptions) {
+			m.editorFocus = z.idx
+			return m.pickEditor()
+		}
+		if hitLabel(editorCancel) {
+			m.state = StateList
+		}
+		return m, nil
+
 	case StateShellConfirm:
 		// Precise click on a button only — same spirit as the y/n-only keys.
 		if hitLabel(shellYesInstall) || hitLabel(shellYesRemove) {
@@ -1385,9 +1392,9 @@ func (m Model) handleMouse(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
 			}
 			m.settingsFocus = sl[z.idx]
 			switch sl[z.idx] {
-			case 0: // config location — only the edit chip launches $EDITOR
+			case 0: // config location — only the edit chip opens the editor picker
 				if hitLabel(chipEdit) {
-					return m, m.openConfigEditor()
+					return m.startEditorPick()
 				}
 			case 1: // theme — left half previous, right half next
 				if !m.arcadeMode {
@@ -1402,12 +1409,6 @@ func (m Model) handleMouse(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
 					return m.startAliasEdit()
 				}
 				return m.toggleAlias()
-			case 3: // editor — left half previous, right half next
-				if lineX > scr.width()/2 {
-					m.cycleEditor(1)
-				} else {
-					m.cycleEditor(-1)
-				}
 			}
 		}
 		return m, nil
@@ -1729,9 +1730,14 @@ func deriveNickname(email string) string {
 	return email
 }
 
-func (m Model) openConfigEditor() tea.Cmd {
+// openConfigEditor opens config.yaml in the given editor command ("" falls
+// back to $VISUAL / $EDITOR / an OS default).
+func (m Model) openConfigEditor(editor string) tea.Cmd {
+	if strings.TrimSpace(editor) == "" {
+		editor = resolveEditor()
+	}
 	// The command may carry arguments ("code --wait"), so split it.
-	parts := strings.Fields(resolveEditor(m.editor))
+	parts := strings.Fields(editor)
 	configPath := filepath.Join(m.store.ConfigDir(), "config.yaml")
 	cmd := exec.Command(parts[0], append(parts[1:], configPath)...)
 	return tea.ExecProcess(cmd, func(err error) tea.Msg {

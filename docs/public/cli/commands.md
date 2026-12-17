@@ -62,7 +62,7 @@ Three tabs — **Accounts**, **Utilities**, **Settings** — reachable with `1` 
 The mouse works throughout: hover moves focus, clicks select and toggle, the scroll wheel moves through lists.
 
 **Utilities tab** — the simple view shows Shell Integration and Pre-commit Guard. Press `a` for the advanced view, which adds Session Isolation, HTTPS Credential Helper and Auto-pin Repeat Repos.
-**Settings tab** — the simple view shows the theme (`←` `→`). Press `a` for the advanced view: config file location (opens it in your editor), the `gs` shell alias (rename with `e`, toggle with `enter`), and the editor itself (`←` `→` to pick one installed on your machine, or leave it on automatic to follow `$VISUAL` / `$EDITOR`).
+**Settings tab** — the simple view shows the theme (`←` `→`). Press `a` for the advanced view: config file location (press `enter` or click *edit* and choose which installed editor opens it), and the `gs` shell alias (rename with `e`, toggle with `enter`).
 
 Your simple/advanced choice is remembered between launches.
 
