@@ -7,9 +7,8 @@ import (
 	"strconv"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/harmonica"
-	"github.com/charmbracelet/lipgloss"
 )
 
 // Motion in the normal (non-arcade) UI is driven by one frame ticker that only
@@ -49,7 +48,7 @@ var reduceMotion = os.Getenv("GITSWITCH_REDUCE_MOTION") != ""
 
 // rgbOf resolves a lipgloss colour (hex "#rrggbb" or an ANSI-256 index) to RGB
 // so two theme colours can be blended.
-func rgbOf(c lipgloss.Color) (r, g, b float64) {
+func rgbOf(c Color) (r, g, b float64) {
 	s := string(c)
 	if len(s) == 7 && s[0] == '#' {
 		v, err := strconv.ParseUint(s[1:], 16, 32)
@@ -82,11 +81,11 @@ func rgbOf(c lipgloss.Color) (r, g, b float64) {
 
 // mixColor blends a toward b by t (0..1). The result is truecolor; lipgloss
 // quantises it down on terminals that only do 256 colours.
-func mixColor(a, b lipgloss.Color, t float64) lipgloss.Color {
+func mixColor(a, b Color, t float64) Color {
 	t = math.Min(math.Max(t, 0), 1)
 	ar, ag, ab := rgbOf(a)
 	br, bg, bb := rgbOf(b)
-	return lipgloss.Color(fmt.Sprintf("#%02x%02x%02x",
+	return Color(fmt.Sprintf("#%02x%02x%02x",
 		int(ar+(br-ar)*t+0.5), int(ag+(bg-ag)*t+0.5), int(ab+(bb-ab)*t+0.5)))
 }
 

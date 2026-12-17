@@ -1,9 +1,9 @@
 package main
 
 import (
+	tea "charm.land/bubbletea/v2"
 	"github.com/aksisonline/gitswitch/internal/snake"
 	"github.com/aksisonline/gitswitch/internal/tui"
-	tea "github.com/charmbracelet/bubbletea"
 	"github.com/spf13/cobra"
 )
 
@@ -17,7 +17,7 @@ var snakeCmd = &cobra.Command{
 			return err
 		}
 		theme := tui.ThemeColorsFor(prefs.ColorTheme, prefs.ArcadeMode)
-		_, err = tea.NewProgram(snake.NewModel(theme), tea.WithAltScreen()).Run()
+		_, err = tea.NewProgram(snake.NewModel(theme)).Run()
 		return err
 	},
 }

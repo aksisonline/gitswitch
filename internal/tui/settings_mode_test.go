@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/aksisonline/gitswitch/internal/storage"
@@ -12,7 +12,7 @@ import (
 
 func TestSimpleViewHidesAdvancedItemsAndAKeyReveals(t *testing.T) {
 	m := screenModel(t, StateList, 1, 100, 40, false)
-	simple := ansi.Strip(m.View())
+	simple := ansi.Strip(m.View().Content)
 	for _, want := range []string{"Shell Integration", "Pre-commit Guard"} {
 		if !strings.Contains(simple, want) {
 			t.Errorf("simple Utilities missing %q", want)
@@ -29,7 +29,7 @@ func TestSimpleViewHidesAdvancedItemsAndAKeyReveals(t *testing.T) {
 	if !next.advanced {
 		t.Fatal("a did not switch to the advanced view")
 	}
-	if !strings.Contains(ansi.Strip(next.View()), "Session Isolation") {
+	if !strings.Contains(ansi.Strip(next.View().Content), "Session Isolation") {
 		t.Error("advanced Utilities should show Session Isolation")
 	}
 	back := pressKey(t, next, "a")
@@ -46,7 +46,7 @@ func TestSimpleViewHidesAdvancedItemsAndAKeyReveals(t *testing.T) {
 func TestSimpleSettingsOnlyShowsTheme(t *testing.T) {
 	m := screenModel(t, StateList, 2, 100, 40, false)
 	m.settingsFocus = 2 // stale focus on a hidden item
-	got := ansi.Strip(m.View())
+	got := ansi.Strip(m.View().Content)
 	if !strings.Contains(got, "Theme") {
 		t.Error("simple Settings should show Theme")
 	}
@@ -56,7 +56,7 @@ func TestSimpleSettingsOnlyShowsTheme(t *testing.T) {
 		}
 	}
 	m.advanced = true
-	adv := ansi.Strip(m.View())
+	adv := ansi.Strip(m.View().Content)
 	for _, want := range []string{"Config Location", "Theme", "Shell Alias"} {
 		if !strings.Contains(adv, want) {
 			t.Errorf("advanced Settings missing %q", want)
@@ -76,7 +76,7 @@ func TestEditEntersPickerWhenSeveralEditors(t *testing.T) {
 	if got := next.editorOptions[0].cmd; got != "myeditor" {
 		t.Errorf("first option = %q, want $VISUAL", got)
 	}
-	if !strings.Contains(ansi.Strip(next.View()), "myeditor") {
+	if !strings.Contains(ansi.Strip(next.View().Content), "myeditor") {
 		t.Error("picker should list the editors")
 	}
 	if esc := pressKey(t, next, "esc"); esc.state != StateList {
@@ -98,14 +98,14 @@ func TestResolveEditorFollowsEnv(t *testing.T) {
 
 func pressKey(t *testing.T, m Model, key string) Model {
 	t.Helper()
-	var msg tea.KeyMsg
+	var msg tea.KeyPressMsg
 	switch key {
 	case "left":
-		msg = tea.KeyMsg{Type: tea.KeyLeft}
+		msg = tea.KeyPressMsg{Code: tea.KeyLeft}
 	case "right":
-		msg = tea.KeyMsg{Type: tea.KeyRight}
+		msg = tea.KeyPressMsg{Code: tea.KeyRight}
 	default:
-		msg = tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(key)}
+		msg = tea.KeyPressMsg{Code: []rune(key)[0], Text: key}
 	}
 	next, _ := m.Update(msg)
 	return next.(Model)
@@ -124,7 +124,7 @@ func TestEditorPickerHover(t *testing.T) {
 		}
 		m.editorFocus = len(m.editorOptions) - 1
 		x, y := rowOf(t, m, "echo")
-		next, _ := m.Update(tea.MouseMsg{X: x, Y: y, Action: tea.MouseActionMotion})
+		next, _ := m.Update(tea.MouseMotionMsg{X: x, Y: y})
 		if got := next.(Model).editorFocus; got != 4 {
 			t.Errorf("h=%d: hovering echo focused %d, want 4", h, got)
 		}

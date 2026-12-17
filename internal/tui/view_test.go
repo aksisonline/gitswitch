@@ -4,11 +4,11 @@ import (
 	"strings"
 	"testing"
 
+	"charm.land/bubbles/v2/textinput"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/aksisonline/gitswitch/internal/git"
 	"github.com/aksisonline/gitswitch/internal/storage"
-	"github.com/charmbracelet/bubbles/textinput"
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 )
 
@@ -78,7 +78,7 @@ func TestEveryScreenFitsTheTerminal(t *testing.T) {
 						m := screenModel(t, st, tab, size[0], size[1], arcade)
 						m.advanced = adv
 						m.statusMsg = "Session Isolation enabled — run: source /Users/someone/with/a/long/home/.zshrc"
-						view := m.View()
+						view := m.View().Content
 						lines := strings.Split(view, "\n")
 						if len(lines) > size[1] {
 							t.Errorf("arcade=%v size=%v state=%d tab=%d: %d rows > terminal height %d",
@@ -102,7 +102,7 @@ func TestEveryScreenFitsTheTerminal(t *testing.T) {
 func TestTooSmallWindowShowsNotice(t *testing.T) {
 	for _, size := range [][2]int{{minTermW - 1, 30}, {100, minTermH - 1}, {20, 5}} {
 		m := screenModel(t, StateList, 0, size[0], size[1], false)
-		view := ansi.Strip(m.View())
+		view := ansi.Strip(m.View().Content)
 		if !strings.Contains(view, "too small") {
 			t.Errorf("size=%v: expected the too-small notice, got:\n%s", size, view)
 		}
@@ -124,7 +124,7 @@ func TestLayoutDoesNotShift(t *testing.T) {
 
 		// The tab strip must sit on the same terminal row on every tab.
 		tabRow := func(m Model) int {
-			for i, l := range strings.Split(ansi.Strip(m.View()), "\n") {
+			for i, l := range strings.Split(ansi.Strip(m.View().Content), "\n") {
 				if strings.Contains(l, "Accounts") && strings.Contains(l, "Settings") {
 					return i
 				}
@@ -230,7 +230,7 @@ func TestWhatsNewFitsScreenAndScrolls(t *testing.T) {
 		// Scroll down many times — should clamp at maxScroll and never panic or blank out.
 		var model tea.Model = m
 		for i := 0; i < 50; i++ {
-			model, _ = model.Update(tea.KeyMsg{Type: tea.KeyDown})
+			model, _ = model.Update(tea.KeyPressMsg{Code: tea.KeyDown})
 		}
 		mScrolled := model.(Model)
 		maxS := mScrolled.maxWhatsNewScroll()
@@ -246,7 +246,7 @@ func TestWhatsNewFitsScreenAndScrolls(t *testing.T) {
 
 // click sends a left press at terminal cell (x, y).
 func click(m Model, x, y int) Model {
-	next, _ := m.Update(tea.MouseMsg{X: x, Y: y, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
+	next, _ := m.Update(tea.MouseClickMsg{X: x, Y: y, Button: tea.MouseLeft})
 	return next.(Model)
 }
 
@@ -255,13 +255,13 @@ func click(m Model, x, y int) Model {
 func rowOf(t *testing.T, m Model, text string) (x, y int) {
 	t.Helper()
 	x, y = -1, -1
-	for i, l := range strings.Split(ansi.Strip(m.View()), "\n") {
+	for i, l := range strings.Split(ansi.Strip(m.View().Content), "\n") {
 		if j := strings.Index(l, text); j >= 0 {
 			x, y = lipgloss.Width(l[:j]), i
 		}
 	}
 	if y < 0 {
-		t.Fatalf("%q not on screen:\n%s", text, ansi.Strip(m.View()))
+		t.Fatalf("%q not on screen:\n%s", text, ansi.Strip(m.View().Content))
 	}
 	return x, y
 }
@@ -287,7 +287,7 @@ func TestMouseHitsWhatIsRendered(t *testing.T) {
 
 			// Accounts: hovering the second profile moves the cursor to it.
 			x, y := rowOf(t, m, "work-acc")
-			next, _ := m.Update(tea.MouseMsg{X: x, Y: y, Action: tea.MouseActionMotion})
+			next, _ := m.Update(tea.MouseMotionMsg{X: x, Y: y})
 			if got := next.(Model).cursor; got != 1 {
 				t.Errorf("arcade=%v size=%v: hovering profile 2 put the cursor on %d", arcade, size, got)
 			}
@@ -300,7 +300,7 @@ func TestMouseHitsWhatIsRendered(t *testing.T) {
 					title = spec.arcadeTitle
 				}
 				x, y := rowOf(t, m, title)
-				next, _ := m.Update(tea.MouseMsg{X: x, Y: y, Action: tea.MouseActionMotion})
+				next, _ := m.Update(tea.MouseMotionMsg{X: x, Y: y})
 				if got := next.(Model).utilityFocus; got != i {
 					t.Errorf("arcade=%v size=%v: hovering utility %q focused item %d", arcade, size, title, got)
 				}

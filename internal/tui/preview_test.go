@@ -40,7 +40,7 @@ func TestPreviewScreens(t *testing.T) {
 			m := screenModel(t, sc.st, sc.tab, size[0], size[1], arcade)
 			m.hasGit, m.hasGH = true, true
 			m.shellEnabled, m.guardEnabled = true, true
-			lines := strings.Split(ansi.Strip(m.View()), "\n")
+			lines := strings.Split(ansi.Strip(m.View().Content), "\n")
 			fmt.Fprintf(&b, "\n━━ %s · %d×%d · %d rows ━━\n", sc.name, size[0], size[1], len(lines))
 			for _, l := range lines {
 				b.WriteString("│" + l + "\n")

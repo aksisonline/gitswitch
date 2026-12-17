@@ -3,9 +3,9 @@ package tui
 import (
 	"fmt"
 
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/aksisonline/gitswitch/internal/shell"
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
 )
 
 // shellDoneMsg reports the result of an install/uninstall run.
@@ -74,7 +74,7 @@ func (m Model) reinstallShellCmd() tea.Cmd {
 
 func (m Model) updateShellConfirm(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
-	case tea.KeyMsg:
+	case tea.KeyPressMsg:
 		switch msg.String() {
 		case "y", "Y", "enter":
 			m.setBusy("updating shell integration…")

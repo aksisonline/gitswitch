@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	tea "charm.land/bubbletea/v2"
 	"github.com/aksisonline/gitswitch/internal/credential"
 	"github.com/aksisonline/gitswitch/internal/git"
 	"github.com/aksisonline/gitswitch/internal/history"
@@ -18,7 +19,6 @@ import (
 	"github.com/aksisonline/gitswitch/internal/tui"
 	ver "github.com/aksisonline/gitswitch/internal/version"
 	skill "github.com/aksisonline/gitswitch/skills/gitswitch"
-	tea "github.com/charmbracelet/bubbletea"
 	"github.com/spf13/cobra"
 )
 
@@ -97,7 +97,7 @@ then walks you through connecting a GitHub account — nothing else to run first
 		if err != nil {
 			return err
 		}
-		result, err := tea.NewProgram(m, tea.WithAltScreen(), tea.WithMouseAllMotion()).Run()
+		result, err := tea.NewProgram(m).Run()
 		if err != nil {
 			return err
 		}
@@ -740,7 +740,7 @@ var pacmanCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		_, err = tea.NewProgram(m, tea.WithAltScreen(), tea.WithMouseAllMotion()).Run()
+		_, err = tea.NewProgram(m).Run()
 		return err
 	},
 }
