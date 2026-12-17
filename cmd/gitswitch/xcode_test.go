@@ -19,7 +19,19 @@ func gitIn(t *testing.T, dir string, args ...string) string {
 	return strings.TrimSpace(string(out))
 }
 
+// isolateGitConfig stops the host's git configuration (for example a
+// url.<base>.insteadOf rewrite injected via GIT_CONFIG_COUNT or ~/.gitconfig)
+// from changing what `git remote get-url` reports.
+func isolateGitConfig(t *testing.T) {
+	t.Helper()
+	t.Setenv("GIT_CONFIG_COUNT", "0")
+	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
+	t.Setenv("GIT_CONFIG_SYSTEM", os.DevNull)
+	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+}
+
 func TestBindUnbindRemotes(t *testing.T) {
+	isolateGitConfig(t)
 	dir := t.TempDir()
 	gitIn(t, dir, "init", "-q")
 	gitIn(t, dir, "remote", "add", "origin", "https://github.com/acme/app.git")
