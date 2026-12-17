@@ -7,6 +7,15 @@ Format: `[version] — date — summary`
 
 ## [Unreleased]
 
+### What's New
+- **A simpler Utilities and Settings screen** — you now see just the essentials (auto-switching, the wrong-author commit guard, and the colour theme), and press `a` to reveal every control; press `a` again to tuck them away, and gitswitch remembers which view you prefer.
+- **Pick the editor the edit button opens** — in the advanced Settings view, choose from the editors installed on your computer (such as `edit`, `nano`, `micro`, `vim` or VS Code) with `←` `→`, or leave it on automatic to keep using your `$VISUAL` / `$EDITOR`.
+
+### Bug Fixes
+- **Editors that need extra options now open properly** — setting `$EDITOR` to something like `code --wait` used to fail because the whole text was treated as one program name.
+
+## [v0.6.1] — 2026-12-16
+
 ### Bug Fixes
 - **SSH keys in a folder with a space in its name now work** — if your key lived somewhere like `~/my keys/id_work`, every push over SSH failed even though switching profiles said it succeeded; the path is now written the way git expects, so the key is found.
 - **Pinning a repo no longer changes your GitHub CLI account everywhere** — `gitswitch pin` used to flip the one account `gh` uses on your whole machine, so another repo or terminal could suddenly run `gh` commands as the wrong person; now only the pinned repo uses its account (pins rely on Session Isolation, which `pin` turns on for you).
