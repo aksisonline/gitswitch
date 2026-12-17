@@ -3,15 +3,15 @@ package tui
 import (
 	"os"
 
+	"charm.land/bubbles/v2/textinput"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/huh/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/aksisonline/gitswitch/internal/git"
 	"github.com/aksisonline/gitswitch/internal/history"
 	"github.com/aksisonline/gitswitch/internal/shell"
 	"github.com/aksisonline/gitswitch/internal/storage"
 	ver "github.com/aksisonline/gitswitch/internal/version"
-	"github.com/charmbracelet/bubbles/textinput"
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/huh"
-	"github.com/charmbracelet/lipgloss"
 )
 
 // openProfileForm builds the huh add/edit form seeded from the given values
@@ -270,7 +270,7 @@ func New(store *storage.Store, currentVersion, whatsNewBody string) (*Model, err
 	}
 	aliasInput := textinput.New()
 	aliasInput.CharLimit = 32
-	aliasInput.Width = 20
+	aliasInput.SetWidth(20)
 	m := &Model{
 		store:                   store,
 		profiles:                profiles,

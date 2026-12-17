@@ -18,6 +18,7 @@ Format: `[version] — date — summary`
 
 ### Under the Hood
 - **Smoother animations** — motion now runs at 60 frames a second (up from 30), the launch shine glides across the title letter by letter instead of jumping, and the glow on a freshly switched profile fades out instead of blinking (set `GITSWITCH_REDUCE_MOTION=1` to turn decorative motion off).
+- **Moved to the next generation of the terminal UI toolkit** — gitswitch now runs on Bubble Tea v2, which draws only what changed on screen, so animations and mouse hover feel smoother and flicker less (nothing looks or behaves differently).
 
 ## [v0.6.1] — 2026-12-16
 

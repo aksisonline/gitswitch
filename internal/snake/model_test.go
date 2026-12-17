@@ -3,14 +3,14 @@ package snake
 import (
 	"testing"
 
+	tea "charm.land/bubbletea/v2"
 	"github.com/aksisonline/gitswitch/internal/tui"
-	tea "github.com/charmbracelet/bubbletea"
 )
 
 func TestInputDoesNotScheduleAdditionalTicks(t *testing.T) {
 	m := NewModel(tui.ThemeColorsFor(0, false))
 
-	next, cmd := m.Update(tea.KeyMsg{Type: tea.KeyDown})
+	next, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyDown})
 
 	if cmd != nil {
 		t.Fatal("input must not schedule a tick; the existing game tick owns the timer")
@@ -24,7 +24,7 @@ func TestRestartSchedulesOneNewTick(t *testing.T) {
 	m := NewModel(tui.ThemeColorsFor(0, false))
 	m.game.Over = true
 
-	next, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'r'}})
+	next, cmd := m.Update(tea.KeyPressMsg{Code: 'r', Text: "r"})
 
 	if cmd == nil {
 		t.Fatal("restart must schedule a game tick")

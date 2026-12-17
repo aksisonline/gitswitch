@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"path/filepath"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 )
 
 // Settings items (indices match settingsFocus):
@@ -22,7 +22,7 @@ const (
 // themeSwatch previews a palette as four colored dots.
 func themeSwatch(tc ThemeColors) string {
 	out := ""
-	for _, col := range []lipgloss.Color{tc.Primary, tc.Accent, tc.Highlight, tc.Error} {
+	for _, col := range []Color{tc.Primary, tc.Accent, tc.Highlight, tc.Error} {
 		out += lipgloss.NewStyle().Foreground(col).Render("●")
 	}
 	return out

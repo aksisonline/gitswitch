@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/aksisonline/gitswitch/internal/shell"
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 )
 
@@ -22,7 +22,7 @@ func TestEveryStepFitsTheTerminal(t *testing.T) {
 		for st := stepShell; st <= stepDone; st++ {
 			for _, gh := range []bool{true, false} {
 				m := model{width: size[0], height: size[1], step: st, sh: shell.ShellZsh, fw: shell.FrameworkOMZ, ghInstalled: gh}
-				view := m.View()
+				view := m.View().Content
 				lines := strings.Split(view, "\n")
 				if len(lines) > size[1] {
 					t.Errorf("step %d at %v: %d rows > height %d", st, size, len(lines), size[1])
@@ -66,7 +66,7 @@ func TestWizardSkipsWhatIsAlreadySetUp(t *testing.T) {
 	if n, total := m.progress(); n != 1 || total != 2 {
 		t.Errorf("progress = %d/%d, want 1/2", n, total)
 	}
-	next, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'y'}})
+	next, _ := m.Update(tea.KeyPressMsg{Code: 'y', Text: "y"})
 	m = next.(model)
 	if m.step != stepGHWrapper {
 		t.Errorf("after shell the wizard went to step %d, want Session Isolation (HTTPS is already set up)", m.step)
@@ -74,7 +74,7 @@ func TestWizardSkipsWhatIsAlreadySetUp(t *testing.T) {
 	if n, total := m.progress(); n != 2 || total != 2 {
 		t.Errorf("progress = %d/%d, want 2/2", n, total)
 	}
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'n'}})
+	_, cmd := m.Update(tea.KeyPressMsg{Code: 'n', Text: "n"})
 	if cmd == nil {
 		t.Error("answering the last pending step should finish the wizard")
 	}

@@ -5,9 +5,9 @@ import (
 	"math"
 	"strings"
 
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/aksisonline/gitswitch/internal/git"
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
 )
 
 const brandName = "Gitswitch"
@@ -25,7 +25,17 @@ func (m Model) applyColors() {
 	applyTheme(normalThemes[theme], false)
 }
 
-func (m Model) View() string {
+// View is the bubbletea entry point: the rendered screen plus the terminal
+// modes (alternate screen, mouse motion) the program wants.
+func (m Model) View() tea.View {
+	v := tea.NewView(m.render())
+	v.AltScreen = true
+	v.MouseMode = tea.MouseModeAllMotion
+	return v
+}
+
+// render draws the current screen as one string.
+func (m Model) render() string {
 	s := m.screen()
 	top, left := m.origin(s)
 	lines := s.lines
@@ -344,7 +354,7 @@ func (m Model) drawDeleteConfirm(c *canvas) {
 		if m.arcadeMode {
 			title, body = fmt.Sprintf("GAME OVER?  '%s'", p.Nickname), "THIS ACTION CANNOT BE UNDONE."
 		}
-		chip := lipgloss.NewStyle().Background(colorRed).Foreground(lipgloss.Color("0")).Bold(true).Padding(0, 1).Render("WARNING")
+		chip := lipgloss.NewStyle().Background(colorRed).Foreground(Color("0")).Bold(true).Padding(0, 1).Render("WARNING")
 		c.add("  " + chip + "  " + styleDeleteTitle.Render(title))
 		c.add("  " + styleCurrent.Render(p.UserName+"  ·  "+p.Email))
 		c.gap()

@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
+	"charm.land/lipgloss/v2"
 	"github.com/aksisonline/gitswitch/internal/storage"
-	"github.com/charmbracelet/lipgloss"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 )
@@ -160,7 +160,7 @@ func helpRows(rows [][2]string) string {
 	var b strings.Builder
 	for _, r := range rows {
 		pad := strings.Repeat(" ", width-lipgloss.Width(r[0]))
-		fmt.Fprintf(&b, "  %s%s   %s\n", helpCommand.Render(r[0]), pad, r[1])
+		fmt.Fprintf(&b, "  %s%s   %s\n", paint(helpCommand, r[0]), pad, r[1])
 	}
 	return b.String()
 }
@@ -169,7 +169,7 @@ func helpSection(b *strings.Builder, title, body string) {
 	if strings.TrimSpace(body) == "" {
 		return
 	}
-	fmt.Fprintf(b, "%s\n%s\n", helpHeading.Render(title), strings.TrimRight(body, "\n")+"\n")
+	fmt.Fprintf(b, "%s\n%s\n", paint(helpHeading, title), strings.TrimRight(body, "\n")+"\n")
 }
 
 // flagRows lists a flag set as name/description pairs, hidden flags excluded.
@@ -210,7 +210,7 @@ func visibleCommands(cmd *cobra.Command) []*cobra.Command {
 // commands by group, the global flags, and a few things to try.
 func rootHelp(cmd *cobra.Command) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "%s %s\n%s.\n\n", helpBrand.Render("gitswitch"), styleDim(version), cmd.Short)
+	fmt.Fprintf(&b, "%s %s\n%s.\n\n", paint(helpBrand, "gitswitch"), styleDim(version), cmd.Short)
 
 	helpSection(&b, "Usage", helpRows([][2]string{
 		{"gitswitch", "open the profile picker"},
@@ -394,7 +394,7 @@ func withSpinner(label string, fn func() error) error {
 		tick := time.NewTicker(80 * time.Millisecond)
 		defer tick.Stop()
 		for i := 0; ; i++ {
-			fmt.Fprintf(os.Stderr, "\r%s %s", lipgloss.NewStyle().Foreground(cPrimary).Render(frames[i%len(frames)]), label)
+			fmt.Fprintf(os.Stderr, "\r%s %s", paint(lipgloss.NewStyle().Foreground(cPrimary), frames[i%len(frames)]), label)
 			select {
 			case <-done:
 				fmt.Fprintf(os.Stderr, "\r%s\r", strings.Repeat(" ", lipgloss.Width(label)+2))

@@ -1,6 +1,6 @@
 package tui
 
-import "github.com/charmbracelet/lipgloss"
+import "charm.land/lipgloss/v2"
 
 // Utility items (indices match utilityFocus):
 //   0 = Shell Integration       (toggleable)

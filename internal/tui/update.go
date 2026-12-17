@@ -8,15 +8,15 @@ import (
 	"strings"
 	"sync"
 
+	"charm.land/bubbles/v2/textinput"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/huh/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/aksisonline/gitswitch/internal/git"
 	"github.com/aksisonline/gitswitch/internal/history"
 	"github.com/aksisonline/gitswitch/internal/shell"
 	"github.com/aksisonline/gitswitch/internal/storage"
 	ver "github.com/aksisonline/gitswitch/internal/version"
-	"github.com/charmbracelet/bubbles/textinput"
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/huh"
-	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 )
 
@@ -76,10 +76,10 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case frameMsg:
 		return m.onFrame()
-	case tea.KeyMsg:
+	case tea.KeyPressMsg:
 		m.touched = true
 	case tea.MouseMsg:
-		if msg.Action == tea.MouseActionPress {
+		if _, ok := msg.(tea.MouseClickMsg); ok {
 			m.touched = true
 		}
 	}
@@ -161,7 +161,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.statusMsg = "config reloaded"
 			m.statusIsErr = false
 		}
-		return m, tea.EnableMouseAllMotion
+		return m, nil
 	}
 	if ud, ok := msg.(upgradeDoneMsg); ok {
 		if ud.err != nil {
@@ -258,7 +258,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.updateEditorPick(msg)
 	}
 	if m.aliasEditing {
-		if km, ok := msg.(tea.KeyMsg); ok {
+		if km, ok := msg.(tea.KeyPressMsg); ok {
 			switch km.String() {
 			case "enter":
 				val := strings.TrimSpace(m.aliasInput.Value())
@@ -288,7 +288,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	}
 	switch m.state {
 	case StateWhatsNew:
-		if km, ok := msg.(tea.KeyMsg); ok {
+		if km, ok := msg.(tea.KeyPressMsg); ok {
 			maxScroll := m.maxWhatsNewScroll()
 			switch km.String() {
 			case "ctrl+c", "q":
@@ -297,7 +297,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				if m.whatsNewScroll > 0 {
 					m.whatsNewScroll--
 				}
-			case "down", "j", " ":
+			case "down", "j", "space":
 				if m.whatsNewScroll < maxScroll {
 					m.whatsNewScroll++
 				}
@@ -318,7 +318,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return m, nil
 	case StateIntro:
-		if km, ok := msg.(tea.KeyMsg); ok {
+		if km, ok := msg.(tea.KeyPressMsg); ok {
 			switch km.String() {
 			case "q", "ctrl+c":
 				return m, tea.Quit
@@ -340,7 +340,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case StateWizardWelcome, StateWizardDetect, StateWizardImport, StateWizardAddMore, StateWizardDone:
 		return m.updateWizard(msg)
 	case StateSelectFlash, StateTransition, StateExitAnim:
-		if km, ok := msg.(tea.KeyMsg); ok && km.String() == "ctrl+c" {
+		if km, ok := msg.(tea.KeyPressMsg); ok && km.String() == "ctrl+c" {
 			return m, tea.Quit
 		}
 		return m, nil
@@ -502,7 +502,7 @@ func (m *Model) openAddAccount() {
 }
 
 func (m Model) updateList(msg tea.Msg) (tea.Model, tea.Cmd) {
-	km, ok := msg.(tea.KeyMsg)
+	km, ok := msg.(tea.KeyPressMsg)
 	if !ok {
 		return m, nil
 	}
@@ -546,7 +546,7 @@ func (m Model) updateList(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.tabIndex == 0 && len(m.profiles) > 0 {
 			m.cursor = len(m.profiles) - 1
 		}
-	case "enter", " ":
+	case "enter", "space":
 		switch m.tabIndex {
 		case 0: // Accounts — switch profile
 			if len(m.profiles) == 0 {
@@ -687,7 +687,7 @@ func (m Model) updateForm(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, cmd
 	}
 
-	if km, ok := msg.(tea.KeyMsg); ok {
+	if km, ok := msg.(tea.KeyPressMsg); ok {
 		switch km.String() {
 		case "esc":
 			return m.closeForm()
@@ -834,7 +834,7 @@ func (m *Model) submitForm() tea.Cmd {
 
 func (m Model) updateDelete(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
-	case tea.KeyMsg:
+	case tea.KeyPressMsg:
 		switch msg.String() {
 		case "y", "Y":
 			return m.confirmDelete()
@@ -881,7 +881,7 @@ func (m Model) confirmDelete() (tea.Model, tea.Cmd) {
 }
 
 func (m Model) updateTips(msg tea.Msg) (tea.Model, tea.Cmd) {
-	if km, ok := msg.(tea.KeyMsg); ok {
+	if km, ok := msg.(tea.KeyPressMsg); ok {
 		switch km.String() {
 		case "q", "esc", "?", "ctrl+c":
 			if m.arcadeMode {
@@ -1149,15 +1149,18 @@ func formFieldAt(bodyLines []string, relY int) (string, bool) {
 // so clicks stay correct at every density, in arcade mode, and at any size.
 // Hover (motion) moves the cursor/focus; a left press activates.
 func (m Model) handleMouse(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
-	hover := msg.Action == tea.MouseActionMotion
-	if !hover && msg.Action != tea.MouseActionPress {
+	_, hover := msg.(tea.MouseMotionMsg)
+	_, press := msg.(tea.MouseClickMsg)
+	_, wheel := msg.(tea.MouseWheelMsg)
+	if !hover && !press && !wheel {
 		return m, nil
 	}
+	mouse := msg.Mouse()
 
 	scr := m.screen()
 	top, left := m.origin(scr)
-	relY := msg.Y - top
-	lineX := msg.X - left
+	relY := mouse.Y - top
+	lineX := mouse.X - left
 	ln := scr.plain(relY) // ANSI-stripped text of the row under the pointer
 	z, onZone := scr.zoneAt(relY)
 	if lineX < 0 || lineX >= scr.width() {
@@ -1183,9 +1186,9 @@ func (m Model) handleMouse(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
 	}
 
 	// Wheel scrolling
-	if !hover && (msg.Button == tea.MouseButtonWheelUp || msg.Button == tea.MouseButtonWheelDown) {
+	if !hover && (mouse.Button == tea.MouseWheelUp || mouse.Button == tea.MouseWheelDown) {
 		step := 1
-		if msg.Button == tea.MouseButtonWheelUp {
+		if mouse.Button == tea.MouseWheelUp {
 			step = -1
 		}
 		clamp := func(v, hi int) int { return min(max(v+step, 0), max(hi, 0)) }
@@ -1242,7 +1245,7 @@ func (m Model) handleMouse(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 
-	if msg.Button != tea.MouseButtonLeft {
+	if mouse.Button != tea.MouseLeft {
 		return m, nil
 	}
 
@@ -1508,7 +1511,7 @@ func (m Model) wizardSelect() (tea.Model, tea.Cmd) {
 }
 
 func (m Model) updateWizard(msg tea.Msg) (tea.Model, tea.Cmd) {
-	km, ok := msg.(tea.KeyMsg)
+	km, ok := msg.(tea.KeyPressMsg)
 	if !ok {
 		return m, nil
 	}
@@ -1548,7 +1551,7 @@ func (m Model) updateWizard(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 	case "enter":
 		return m.wizardSelect()
-	case " ":
+	case "space":
 		// space toggles a checkbox in the import list
 		if m.state == StateWizardImport && m.wizardStep < len(m.importSelected) {
 			m.importSelected[m.wizardStep] = !m.importSelected[m.wizardStep]
@@ -1777,7 +1780,7 @@ func (m *Model) skipUpdate() {
 }
 
 func (m Model) updateUpdatePrompt(msg tea.Msg) (tea.Model, tea.Cmd) {
-	km, ok := msg.(tea.KeyMsg)
+	km, ok := msg.(tea.KeyPressMsg)
 	if !ok {
 		return m, nil
 	}
