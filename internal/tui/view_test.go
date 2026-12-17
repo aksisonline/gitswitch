@@ -21,7 +21,7 @@ var testProfiles = []storage.Profile{
 var allStates = []State{
 	StateList, StateTips, StateDeleteConfirm, StateUpdatePrompt,
 	StateWhatsNew, StateWizardWelcome, StateWizardDetect, StateWizardImport,
-	StateWizardAddMore, StateWizardDone, StateShellConfirm,
+	StateWizardAddMore, StateWizardDone, StateShellConfirm, StateEditorPick,
 	StateIntro, StateSelectFlash, StateTransition, StateExitAnim,
 	StateAdd, StateEdit,
 }

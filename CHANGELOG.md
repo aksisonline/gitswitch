@@ -9,7 +9,7 @@ Format: `[version] — date — summary`
 
 ### What's New
 - **A simpler Utilities and Settings screen** — you now see just the essentials (auto-switching, the wrong-author commit guard, and the colour theme), and press `a` to reveal every control; press `a` again to tuck them away, and gitswitch remembers which view you prefer.
-- **Pick the editor the edit button opens** — in the advanced Settings view, choose from the editors installed on your computer (such as `edit`, `nano`, `micro`, `vim` or VS Code) with `←` `→`, or leave it on automatic to keep using your `$VISUAL` / `$EDITOR`.
+- **Choose your editor when you click Edit** — gitswitch now asks which editor to open your config file in, listing the ones installed on your computer (such as `edit`, `nano`, `micro`, `vim` or VS Code) plus your `$VISUAL` / `$EDITOR` if set; if only one is available it just opens.
 
 ### Bug Fixes
 - **Editors that need extra options now open properly** — setting `$EDITOR` to something like `code --wait` used to fail because the whole text was treated as one program name.

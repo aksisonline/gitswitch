@@ -50,6 +50,7 @@ const (
 	StateWizardAddMore // new-user step 3: add more accounts
 	StateWizardDone    // new-user step 4: complete
 	StateShellConfirm  // confirm install/uninstall of shell integration
+	StateEditorPick    // choose which installed editor opens the config file
 )
 
 type Model struct {
@@ -112,12 +113,10 @@ type Model struct {
 
 	// Utilities tab focus (0=shell, 1=gh wrapper/Session Isolation, 2=credential, 3=auto-pin, 4=guard)
 	utilityFocus int
-	// Settings tab focus: 0=config, 1=theme, 2=alias, 3=editor (original indices)
+	// Settings tab focus: 0=config, 1=theme, 2=alias (original indices)
 	settingsFocus int
 	// advanced shows every Utilities/Settings control; false is the simple view.
 	advanced bool
-	// editor is the saved command for the edit button ("" = $VISUAL / $EDITOR).
-	editor string
 	// Shell integration toggle
 	shellEnabled bool
 	// HTTPS credential helper toggle — true means gitswitch will actually be
@@ -141,6 +140,8 @@ type Model struct {
 	// Shell-integration confirm dialog state
 	pendingShellInstall bool // true = about to install, false = about to remove
 	shellReturnTab      int  // tab to return to after the dialog
+	editorFocus         int  // highlighted row in the editor picker
+	editorOptions       []editorChoice
 
 	// New-user wizard
 	wizardStep       int
@@ -291,7 +292,6 @@ func New(store *storage.Store, currentVersion, whatsNewBody string) (*Model, err
 		autoPinDisabled:         prefs.AutoPinDisabled,
 		skippedUpdate:           prefs.SkippedUpdate,
 		advanced:                prefs.AdvancedSettings,
-		editor:                  prefs.Editor,
 		install:                 ver.DetectInstall(),
 		hasGit:                  git.IsGitInstalled(),
 		hasGH:                   git.IsGHInstalled(),
@@ -363,7 +363,6 @@ func (m *Model) savePrefs() error {
 		AutoPinDisabled:    m.autoPinDisabled,
 		SkippedUpdate:      m.skippedUpdate,
 		AdvancedSettings:   m.advanced,
-		Editor:             m.editor,
 	})
 }
 

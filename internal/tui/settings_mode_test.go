@@ -45,61 +45,53 @@ func TestSimpleViewHidesAdvancedItemsAndAKeyReveals(t *testing.T) {
 
 func TestSimpleSettingsOnlyShowsTheme(t *testing.T) {
 	m := screenModel(t, StateList, 2, 100, 40, false)
-	m.settingsFocus = 3 // stale focus on a hidden item
+	m.settingsFocus = 2 // stale focus on a hidden item
 	got := ansi.Strip(m.View())
 	if !strings.Contains(got, "Theme") {
 		t.Error("simple Settings should show Theme")
 	}
-	for _, hidden := range []string{"Config Location", "Shell Alias", "Editor"} {
+	for _, hidden := range []string{"Config Location", "Shell Alias"} {
 		if strings.Contains(got, hidden) {
 			t.Errorf("simple Settings should hide %q", hidden)
 		}
 	}
 	m.advanced = true
 	adv := ansi.Strip(m.View())
-	for _, want := range []string{"Config Location", "Theme", "Shell Alias", "Editor"} {
+	for _, want := range []string{"Config Location", "Theme", "Shell Alias"} {
 		if !strings.Contains(adv, want) {
 			t.Errorf("advanced Settings missing %q", want)
 		}
 	}
 }
 
-func TestEditorChoiceCyclesAndSaves(t *testing.T) {
+func TestEditEntersPickerWhenSeveralEditors(t *testing.T) {
+	t.Setenv("VISUAL", "myeditor")
 	m := screenModel(t, StateList, 2, 100, 40, false)
 	m.advanced = true
-	m.settingsFocus = 3
-	choices := editorChoices()
-	if len(choices) < 2 {
-		t.Skip("no editors installed on this machine")
+	m.settingsFocus = 0
+	next := pressKey(t, m, "enter")
+	if next.state != StateEditorPick {
+		t.Fatalf("state = %d, want editor picker", next.state)
 	}
-	next := pressKey(t, m, "right")
-	if next.editor != choices[1].cmd {
-		t.Fatalf("editor = %q, want %q", next.editor, choices[1].cmd)
+	if got := next.editorOptions[0].cmd; got != "myeditor" {
+		t.Errorf("first option = %q, want $VISUAL", got)
 	}
-	prefs, _ := next.store.LoadPrefs()
-	if prefs.Editor != choices[1].cmd {
-		t.Errorf("saved editor = %q", prefs.Editor)
+	if !strings.Contains(ansi.Strip(next.View()), "myeditor") {
+		t.Error("picker should list the editors")
 	}
-	if !strings.Contains(ansi.Strip(next.View()), choices[1].cmd) {
-		t.Error("Settings should show the chosen editor")
-	}
-	back := pressKey(t, next, "left")
-	if back.editor != "" {
-		t.Errorf("cycling back should return to automatic, got %q", back.editor)
+	if esc := pressKey(t, next, "esc"); esc.state != StateList {
+		t.Error("esc should close the picker")
 	}
 }
 
-func TestResolveEditorPrefersSavedThenEnv(t *testing.T) {
+func TestResolveEditorFollowsEnv(t *testing.T) {
 	t.Setenv("VISUAL", "")
 	t.Setenv("EDITOR", "nano")
-	if got := resolveEditor("code --wait"); got != "code --wait" {
-		t.Errorf("saved choice should win, got %q", got)
-	}
-	if got := resolveEditor(""); got != "nano" {
+	if got := resolveEditor(); got != "nano" {
 		t.Errorf("should follow $EDITOR, got %q", got)
 	}
 	t.Setenv("VISUAL", "hx")
-	if got := resolveEditor(""); got != "hx" {
+	if got := resolveEditor(); got != "hx" {
 		t.Errorf("$VISUAL should win over $EDITOR, got %q", got)
 	}
 }

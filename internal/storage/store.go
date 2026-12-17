@@ -100,8 +100,6 @@ type Prefs struct {
 	// AdvancedSettings shows every control on the Utilities and Settings tabs.
 	// Zero value = the simple view.
 	AdvancedSettings bool `json:"advanced_settings,omitempty"`
-	// Editor is the command the TUI's edit button opens; "" follows $VISUAL / $EDITOR.
-	Editor string `json:"editor,omitempty"`
 }
 
 func (s *Store) prefsPath() string {

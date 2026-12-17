@@ -22,10 +22,10 @@ func (m Model) utilItems() []int {
 }
 
 // settingsItems lists the Settings items shown: 0 config file, 1 theme,
-// 2 shell alias, 3 editor.
+// 2 shell alias.
 func (m Model) settingsItems() []int {
 	if m.advanced {
-		return []int{0, 1, 2, 3}
+		return []int{0, 1, 2}
 	}
 	return []int{1} // theme
 }
@@ -70,7 +70,7 @@ func (m *Model) toggleAdvanced() {
 	}
 }
 
-// editorChoice is one entry in the Editor setting.
+// editorChoice is one entry in the editor picker.
 type editorChoice struct {
 	label string // shown in the TUI
 	cmd   string // command line to run; "" means follow $VISUAL / $EDITOR
@@ -84,49 +84,34 @@ var editorCandidates = []struct{ bin, cmd string }{
 	{"code", "code --wait"}, {"notepad", "notepad"},
 }
 
-// editorChoices lists "automatic" plus every editor installed here.
+// editorChoices lists every editor installed here, led by $VISUAL / $EDITOR
+// when one is set.
 func editorChoices() []editorChoice {
-	out := []editorChoice{{label: "automatic ($VISUAL / $EDITOR)"}}
+	var out []editorChoice
+	for _, env := range []string{"VISUAL", "EDITOR"} {
+		if v := strings.TrimSpace(os.Getenv(env)); v != "" {
+			out = append(out, editorChoice{label: v + "  ($" + env + ")", cmd: v})
+			break
+		}
+	}
 	for _, c := range editorCandidates {
 		if _, err := exec.LookPath(c.bin); err == nil {
-			out = append(out, editorChoice{label: c.cmd, cmd: c.cmd})
+			dup := false
+			for _, o := range out {
+				dup = dup || o.cmd == c.cmd
+			}
+			if !dup {
+				out = append(out, editorChoice{label: c.cmd, cmd: c.cmd})
+			}
 		}
 	}
 	return out
 }
 
-// cycleEditor moves the saved editor choice by delta and saves it.
-func (m *Model) cycleEditor(delta int) {
-	choices := editorChoices()
-	cur := 0
-	for i, c := range choices {
-		if c.cmd == m.editor {
-			cur = i
-		}
-	}
-	n := len(choices)
-	next := choices[((cur+delta)%n+n)%n]
-	m.editor = next.cmd
-	m.statusIsErr = false
-	m.statusMsg = "editor: " + next.label
-	if err := m.savePrefs(); err != nil {
-		m.statusMsg = "editor: " + next.label + " — could not save: " + err.Error()
-		m.statusIsErr = true
-	}
-}
-
-// editorLabel describes the current editor choice for the Settings row.
-func (m Model) editorLabel() string {
-	if m.editor == "" {
-		return "automatic (" + resolveEditor("") + ")"
-	}
-	return m.editor
-}
-
-// resolveEditor picks the command to run: the saved choice, else $VISUAL,
+// resolveEditor picks the command to run when no choice was made: $VISUAL,
 // else $EDITOR, else a sensible default for this OS.
-func resolveEditor(saved string) string {
-	for _, c := range []string{saved, os.Getenv("VISUAL"), os.Getenv("EDITOR")} {
+func resolveEditor() string {
+	for _, c := range []string{os.Getenv("VISUAL"), os.Getenv("EDITOR")} {
 		if strings.TrimSpace(c) != "" {
 			return strings.TrimSpace(c)
 		}
