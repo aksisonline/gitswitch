@@ -112,3 +112,21 @@ func pressKey(t *testing.T, m Model, key string) Model {
 }
 
 var _ = storage.Prefs{}
+
+// Hovering a row in the editor picker must move the highlight to it, also
+// when the list is taller than the screen and has scrolled.
+func TestEditorPickerHover(t *testing.T) {
+	for _, h := range []int{40, 14} {
+		m := screenModel(t, StateEditorPick, 0, 100, h, false)
+		m.editorOptions = nil
+		for _, l := range []string{"alpha", "bravo", "charlie", "delta", "echo", "foxtrot"} {
+			m.editorOptions = append(m.editorOptions, editorChoice{label: l, cmd: l})
+		}
+		m.editorFocus = len(m.editorOptions) - 1
+		x, y := rowOf(t, m, "echo")
+		next, _ := m.Update(tea.MouseMsg{X: x, Y: y, Action: tea.MouseActionMotion})
+		if got := next.(Model).editorFocus; got != 4 {
+			t.Errorf("h=%d: hovering echo focused %d, want 4", h, got)
+		}
+	}
+}

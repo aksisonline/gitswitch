@@ -148,8 +148,10 @@ func (m Model) drawProfiles(c *canvas, maxRows int) {
 				arrow = "ᗧ"
 			}
 			bar := styleItemActive(c.w)
-			if glow && m.flashLeft%4 >= 2 {
-				bar = bar.Foreground(colorGreen)
+			if glow {
+				// Fade the green glow out (eased) instead of blinking.
+				f := float64(m.flashLeft) / flashFrames
+				bar = bar.Foreground(mixColor(colorYellow, colorGreen, f*f))
 			}
 			c.mark(zProfile, i, bar.Render(truncate(arrow+" "+glyph+" "+nick+"  "+sec, c.w)))
 		default:

@@ -12,7 +12,12 @@ Format: `[version] — date — summary`
 - **Choose your editor when you click Edit** — gitswitch now asks which editor to open your config file in, listing the ones installed on your computer (such as `edit`, `nano`, `micro`, `vim` or VS Code) plus your `$VISUAL` / `$EDITOR` if set; if only one is available it just opens.
 
 ### Bug Fixes
+- **Hovering over an editor in the Edit picker now highlights it** — the pointer used to be ignored there, and clicking a row in a long, scrolled list could open the wrong editor.
+- **The arcade-mode command is a proper secret now** — `gitswitch pacman` no longer shows up in `--help`, tab completion or the docs.
 - **Editors that need extra options now open properly** — setting `$EDITOR` to something like `code --wait` used to fail because the whole text was treated as one program name.
+
+### Under the Hood
+- **Smoother animations** — motion now runs at 60 frames a second (up from 30), the launch shine glides across the title letter by letter instead of jumping, and the glow on a freshly switched profile fades out instead of blinking (set `GITSWITCH_REDUCE_MOTION=1` to turn decorative motion off).
 
 ## [v0.6.1] — 2026-12-16
 
