@@ -74,18 +74,21 @@ func TestEveryScreenFitsTheTerminal(t *testing.T) {
 		for _, size := range sizes {
 			for _, st := range allStates {
 				for tab := 0; tab < 3; tab++ {
-					m := screenModel(t, st, tab, size[0], size[1], arcade)
-					m.statusMsg = "Session Isolation enabled — run: source /Users/someone/with/a/long/home/.zshrc"
-					view := m.View()
-					lines := strings.Split(view, "\n")
-					if len(lines) > size[1] {
-						t.Errorf("arcade=%v size=%v state=%d tab=%d: %d rows > terminal height %d",
-							arcade, size, st, tab, len(lines), size[1])
-					}
-					for i, line := range lines {
-						if w := lipgloss.Width(line); w > size[0] {
-							t.Errorf("arcade=%v size=%v state=%d tab=%d line %d: width %d > terminal width %d\n%q",
-								arcade, size, st, tab, i, w, size[0], ansi.Strip(line))
+					for _, adv := range []bool{false, true} {
+						m := screenModel(t, st, tab, size[0], size[1], arcade)
+						m.advanced = adv
+						m.statusMsg = "Session Isolation enabled — run: source /Users/someone/with/a/long/home/.zshrc"
+						view := m.View()
+						lines := strings.Split(view, "\n")
+						if len(lines) > size[1] {
+							t.Errorf("arcade=%v size=%v state=%d tab=%d: %d rows > terminal height %d",
+								arcade, size, st, tab, len(lines), size[1])
+						}
+						for i, line := range lines {
+							if w := lipgloss.Width(line); w > size[0] {
+								t.Errorf("arcade=%v size=%v state=%d tab=%d line %d: width %d > terminal width %d\n%q",
+									arcade, size, st, tab, i, w, size[0], ansi.Strip(line))
+							}
 						}
 					}
 				}
@@ -140,6 +143,7 @@ func TestLayoutDoesNotShift(t *testing.T) {
 		for tab := 0; tab < 3; tab++ {
 			m := base
 			m.tabIndex = tab
+			m.advanced = tab%2 == 0 // alternate modes across sizes/tabs
 			quiet := m.screen()
 
 			variants := map[string]func(*Model){
@@ -270,6 +274,7 @@ func TestMouseHitsWhatIsRendered(t *testing.T) {
 	for _, arcade := range []bool{false, true} {
 		for _, size := range [][2]int{{100, 40}, {80, 24}, {60, 14}} {
 			m := screenModel(t, StateList, 0, size[0], size[1], arcade)
+			m.advanced = true // the mouse grid is exercised on the full item set
 			m.updateAvailable = false
 
 			// Tabs: clicking a label selects that tab.

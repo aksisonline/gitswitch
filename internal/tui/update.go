@@ -519,11 +519,9 @@ func (m Model) updateList(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.cursor--
 			}
 		case 1:
-			m.utilityFocus = (m.utilityFocus + len(utilItemSpecs) - 1) % len(utilItemSpecs)
+			m.utilityFocus = stepIn(m.utilItems(), m.utilityFocus, -1, true)
 		case 2:
-			if m.settingsFocus > 0 {
-				m.settingsFocus--
-			}
+			m.settingsFocus = stepIn(m.settingsItems(), m.settingsFocus, -1, false)
 		}
 	case "down", "j":
 		m.statusMsg = ""
@@ -533,11 +531,9 @@ func (m Model) updateList(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.cursor++
 			}
 		case 1:
-			m.utilityFocus = (m.utilityFocus + 1) % len(utilItemSpecs)
+			m.utilityFocus = stepIn(m.utilItems(), m.utilityFocus, 1, true)
 		case 2:
-			if m.settingsFocus < 2 {
-				m.settingsFocus++
-			}
+			m.settingsFocus = stepIn(m.settingsItems(), m.settingsFocus, 1, false)
 		}
 	case "home", "g":
 		if m.tabIndex == 0 {
@@ -575,10 +571,15 @@ func (m Model) updateList(msg tea.Msg) (tea.Model, tea.Cmd) {
 				}
 			case 2:
 				return m.toggleAlias()
+			case 3:
+				m.cycleEditor(1)
 			}
 		}
 	case "a":
 		if m.tabIndex != 0 {
+			if !m.aliasEditing {
+				m.toggleAdvanced()
+			}
 			break
 		}
 		if m.arcadeMode {
@@ -630,10 +631,14 @@ func (m Model) updateList(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case "left", "h":
 		if !m.arcadeMode && m.tabIndex == 2 && m.settingsFocus == 1 {
 			m.cycleTheme(-1)
+		} else if m.tabIndex == 2 && m.settingsFocus == 3 {
+			m.cycleEditor(-1)
 		}
 	case "right", "l":
 		if !m.arcadeMode && m.tabIndex == 2 && m.settingsFocus == 1 {
 			m.cycleTheme(1)
+		} else if m.tabIndex == 2 && m.settingsFocus == 3 {
+			m.cycleEditor(1)
 		}
 	case "v":
 		if m.tabIndex == 0 {
@@ -1194,10 +1199,10 @@ func (m Model) handleMouse(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
 				m.cursor = clamp(m.cursor, len(m.profiles)-1)
 				m.statusMsg = ""
 			case 1:
-				m.utilityFocus = clamp(m.utilityFocus, len(utilItemSpecs)-1)
+				m.utilityFocus = stepIn(m.utilItems(), m.utilityFocus, step, false)
 			case 2:
 				if !m.aliasEditing {
-					m.settingsFocus = clamp(m.settingsFocus, 2)
+					m.settingsFocus = stepIn(m.settingsItems(), m.settingsFocus, step, false)
 				}
 			}
 		case StateWizardWelcome:
@@ -1221,9 +1226,13 @@ func (m Model) handleMouse(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
 		case m.state == StateList && z.kind == zProfile:
 			m.cursor = z.idx
 		case m.state == StateList && z.kind == zItem && m.tabIndex == 1:
-			m.utilityFocus = z.idx
+			if l := m.utilItems(); z.idx < len(l) {
+				m.utilityFocus = l[z.idx]
+			}
 		case m.state == StateList && z.kind == zItem && m.tabIndex == 2:
-			m.settingsFocus = z.idx
+			if l := m.settingsItems(); z.idx < len(l) {
+				m.settingsFocus = l[z.idx]
+			}
 		case z.kind == zChoice && (m.state == StateWizardWelcome || m.state == StateWizardAddMore):
 			m.wizardStep = z.idx
 		case z.kind == zImport && m.state == StateWizardImport:
@@ -1362,13 +1371,20 @@ func (m Model) handleMouse(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
 			return m.switchTo(m.profiles[z.idx])
 		case zItem:
 			if m.tabIndex == 1 {
-				return m.toggleUtility(z.idx)
+				if l := m.utilItems(); z.idx < len(l) {
+					return m.toggleUtility(l[z.idx])
+				}
+				break
 			}
 			if m.tabIndex != 2 {
 				break
 			}
-			m.settingsFocus = z.idx
-			switch z.idx {
+			sl := m.settingsItems()
+			if z.idx >= len(sl) {
+				break
+			}
+			m.settingsFocus = sl[z.idx]
+			switch sl[z.idx] {
 			case 0: // config location — only the edit chip launches $EDITOR
 				if hitLabel(chipEdit) {
 					return m, m.openConfigEditor()
@@ -1386,6 +1402,12 @@ func (m Model) handleMouse(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
 					return m.startAliasEdit()
 				}
 				return m.toggleAlias()
+			case 3: // editor — left half previous, right half next
+				if lineX > scr.width()/2 {
+					m.cycleEditor(1)
+				} else {
+					m.cycleEditor(-1)
+				}
 			}
 		}
 		return m, nil
@@ -1708,15 +1730,10 @@ func deriveNickname(email string) string {
 }
 
 func (m Model) openConfigEditor() tea.Cmd {
-	editor := os.Getenv("EDITOR")
-	if editor == "" {
-		editor = os.Getenv("VISUAL")
-	}
-	if editor == "" {
-		editor = "vi"
-	}
+	// The command may carry arguments ("code --wait"), so split it.
+	parts := strings.Fields(resolveEditor(m.editor))
 	configPath := filepath.Join(m.store.ConfigDir(), "config.yaml")
-	cmd := exec.Command(editor, configPath)
+	cmd := exec.Command(parts[0], append(parts[1:], configPath)...)
 	return tea.ExecProcess(cmd, func(err error) tea.Msg {
 		return editorDoneMsg{err: err}
 	})

@@ -32,7 +32,7 @@ profiles:
 
 Written by `add`, `login`, `remove`, and the editor in the UI. Full field reference: [Account Fields](/docs/cli/profiles).
 
-Open it from the UI's **Settings** tab → *Config Location* — it launches your `$EDITOR` and reloads your accounts as soon as you save.
+Open it from the UI's **Settings** tab (press `a` for the advanced view) → *Config Location* — it launches your chosen editor (set under *Editor*; automatic follows `$VISUAL` / `$EDITOR`) and reloads your accounts as soon as you save.
 
 ## `config.json` — preferences
 

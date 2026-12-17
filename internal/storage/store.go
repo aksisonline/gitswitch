@@ -97,6 +97,11 @@ type Prefs struct {
 	// prompt doesn't reopen on its own for that version; the reminder in the
 	// status line and the `u` key still work.
 	SkippedUpdate string `json:"skipped_update,omitempty"`
+	// AdvancedSettings shows every control on the Utilities and Settings tabs.
+	// Zero value = the simple view.
+	AdvancedSettings bool `json:"advanced_settings,omitempty"`
+	// Editor is the command the TUI's edit button opens; "" follows $VISUAL / $EDITOR.
+	Editor string `json:"editor,omitempty"`
 }
 
 func (s *Store) prefsPath() string {
