@@ -9,7 +9,7 @@ description: Every gitswitch command and flag
 | **[Identity](#identity)** | `login` `add` `switch` `list` `current` `remove` `init` |
 | **[Setup & Session Isolation](#session-isolation)** | `shell` `doctor` `pin` `unpin` `guard` `xcode` `uninstall` |
 | **[Updates & Channels](#channels)** | `version` `upgrade` `beta` `stable` |
-| **[Extras](#extras)** | `reauthor` `skills` `pacman` `completion` `help` |
+| **[Extras](#extras)** | `reauthor` `skills` `completion` `help` |
 
 Plus [`gitswitch`](#gitswitch--the-interactive-ui) with no arguments, and [`gitswitch <nickname>`](#gitswitch-nickname--quick-switch) as a shortcut.
 
@@ -348,14 +348,6 @@ Rewrites author and committer on commits between `<base>` and `HEAD`. `<base>` i
 | `--yes` / `-y` | No confirmations — for scripts and agents. |
 
 This rewrites history. Full context in [AI Coding Agents](/docs/ai/ai-agents).
-
-## `pacman`
-
-```bash
-gitswitch pacman
-```
-
-Toggles [arcade mode](/docs/extras/arcade) on or off for every future launch. No, we won't explain it here.
 
 ## `completion`
 

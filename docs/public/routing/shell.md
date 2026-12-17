@@ -113,7 +113,7 @@ Commands, flags, and your own account nicknames (shown alongside the commands, a
 $ gitswitch <Tab>
 login  add  switch  list  current  remove  init  shell  doctor  pin  unpin
 guard  xcode  uninstall  version  upgrade  beta  stable  reauthor  skills
-pacman  help  completion  personal  work
+help  completion  personal  work
 
 $ gitswitch w<Tab>
 work
