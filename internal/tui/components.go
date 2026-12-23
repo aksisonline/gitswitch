@@ -3,7 +3,7 @@ package tui
 import (
 	"strings"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 )
 
@@ -39,7 +39,7 @@ func renderToggle(on bool) string {
 	if on {
 		return lipgloss.NewStyle().
 			Background(colorGreen).
-			Foreground(lipgloss.Color("#000000")).
+			Foreground(Color("#000000")).
 			Bold(true).
 			Render("  ● on  ")
 	}
@@ -195,7 +195,7 @@ func (m Model) drawChoices(c *canvas, focus int, choices []choiceView) {
 func buttonRow(primary, secondary string) string {
 	yes := lipgloss.NewStyle().
 		Background(colorGreen).
-		Foreground(lipgloss.Color("0")).
+		Foreground(Color("0")).
 		Bold(true).
 		Padding(0, 2).
 		Render(primary)

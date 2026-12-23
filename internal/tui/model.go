@@ -3,15 +3,15 @@ package tui
 import (
 	"os"
 
+	"charm.land/bubbles/v2/textinput"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/huh/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/aksisonline/gitswitch/internal/git"
 	"github.com/aksisonline/gitswitch/internal/history"
 	"github.com/aksisonline/gitswitch/internal/shell"
 	"github.com/aksisonline/gitswitch/internal/storage"
 	ver "github.com/aksisonline/gitswitch/internal/version"
-	"github.com/charmbracelet/bubbles/textinput"
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/huh"
-	"github.com/charmbracelet/lipgloss"
 )
 
 // openProfileForm builds the huh add/edit form seeded from the given values
@@ -50,6 +50,7 @@ const (
 	StateWizardAddMore // new-user step 3: add more accounts
 	StateWizardDone    // new-user step 4: complete
 	StateShellConfirm  // confirm install/uninstall of shell integration
+	StateEditorPick    // choose which installed editor opens the config file
 )
 
 type Model struct {
@@ -112,8 +113,10 @@ type Model struct {
 
 	// Utilities tab focus (0=shell, 1=gh wrapper/Session Isolation, 2=credential, 3=auto-pin, 4=guard)
 	utilityFocus int
-	// Settings tab focus (0=config, 1=theme)
+	// Settings tab focus: 0=config, 1=theme, 2=alias (original indices)
 	settingsFocus int
+	// advanced shows every Utilities/Settings control; false is the simple view.
+	advanced bool
 	// Shell integration toggle
 	shellEnabled bool
 	// HTTPS credential helper toggle — true means gitswitch will actually be
@@ -137,6 +140,8 @@ type Model struct {
 	// Shell-integration confirm dialog state
 	pendingShellInstall bool // true = about to install, false = about to remove
 	shellReturnTab      int  // tab to return to after the dialog
+	editorFocus         int  // highlighted row in the editor picker
+	editorOptions       []editorChoice
 
 	// New-user wizard
 	wizardStep       int
@@ -265,7 +270,7 @@ func New(store *storage.Store, currentVersion, whatsNewBody string) (*Model, err
 	}
 	aliasInput := textinput.New()
 	aliasInput.CharLimit = 32
-	aliasInput.Width = 20
+	aliasInput.SetWidth(20)
 	m := &Model{
 		store:                   store,
 		profiles:                profiles,
@@ -286,6 +291,7 @@ func New(store *storage.Store, currentVersion, whatsNewBody string) (*Model, err
 		arcadeMode:              prefs.ArcadeMode,
 		autoPinDisabled:         prefs.AutoPinDisabled,
 		skippedUpdate:           prefs.SkippedUpdate,
+		advanced:                prefs.AdvancedSettings,
 		install:                 ver.DetectInstall(),
 		hasGit:                  git.IsGitInstalled(),
 		hasGH:                   git.IsGHInstalled(),
@@ -356,6 +362,7 @@ func (m *Model) savePrefs() error {
 		ArcadeMode:         m.arcadeMode,
 		AutoPinDisabled:    m.autoPinDisabled,
 		SkippedUpdate:      m.skippedUpdate,
+		AdvancedSettings:   m.advanced,
 	})
 }
 

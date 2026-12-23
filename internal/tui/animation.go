@@ -1,10 +1,13 @@
 package tui
 
 import (
+	"fmt"
+	"math"
 	"os"
+	"strconv"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/harmonica"
 )
 
@@ -14,11 +17,13 @@ import (
 // idle gitswitch redraws nothing.
 
 const (
-	frameInterval = 33 * time.Millisecond // ~30fps
-	spinnerEvery  = 3                     // frames per spinner glyph
-	scanStepEvery = 8                     // frames per setup-scan row (~260ms)
-	scanHoldFor   = 10                    // frames to rest on the finished scan
-	flashFrames   = 14                    // how long a switched row glows
+	animFPS       = 60
+	frameInterval = time.Second / animFPS // 60fps: Bubble Tea's renderer also caps at 60
+	spinnerEvery  = 6                     // frames per spinner glyph (~100ms)
+	scanStepEvery = 16                    // frames per setup-scan row (~260ms)
+	scanHoldFor   = 20                    // frames to rest on the finished scan
+	flashFrames   = 40                    // how long a switched row glows (it fades out)
+	shimmerSpan   = 2                     // shimmer steps per title character (sub-character glide)
 )
 
 // frameMsg advances every running animation by one frame.
@@ -41,6 +46,49 @@ var spinnerGlyphs = []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "�
 // staged setup scan). Spinners stay — they are status, not decoration.
 var reduceMotion = os.Getenv("GITSWITCH_REDUCE_MOTION") != ""
 
+// rgbOf resolves a lipgloss colour (hex "#rrggbb" or an ANSI-256 index) to RGB
+// so two theme colours can be blended.
+func rgbOf(c Color) (r, g, b float64) {
+	s := string(c)
+	if len(s) == 7 && s[0] == '#' {
+		v, err := strconv.ParseUint(s[1:], 16, 32)
+		if err == nil {
+			return float64(v >> 16 & 255), float64(v >> 8 & 255), float64(v & 255)
+		}
+	}
+	n, err := strconv.Atoi(s)
+	switch {
+	case err != nil || n < 0 || n > 255:
+		return 200, 200, 200
+	case n < 16:
+		base := [16][3]float64{{0, 0, 0}, {205, 0, 0}, {0, 205, 0}, {205, 205, 0}, {0, 0, 238}, {205, 0, 205}, {0, 205, 205}, {229, 229, 229},
+			{127, 127, 127}, {255, 0, 0}, {0, 255, 0}, {255, 255, 0}, {92, 92, 255}, {255, 0, 255}, {0, 255, 255}, {255, 255, 255}}
+		return base[n][0], base[n][1], base[n][2]
+	case n < 232:
+		n -= 16
+		lv := func(i int) float64 {
+			if i == 0 {
+				return 0
+			}
+			return float64(55 + 40*i)
+		}
+		return lv(n / 36), lv(n / 6 % 6), lv(n % 6)
+	default:
+		v := float64(8 + 10*(n-232))
+		return v, v, v
+	}
+}
+
+// mixColor blends a toward b by t (0..1). The result is truecolor; lipgloss
+// quantises it down on terminals that only do 256 colours.
+func mixColor(a, b Color, t float64) Color {
+	t = math.Min(math.Max(t, 0), 1)
+	ar, ag, ab := rgbOf(a)
+	br, bg, bb := rgbOf(b)
+	return Color(fmt.Sprintf("#%02x%02x%02x",
+		int(ar+(br-ar)*t+0.5), int(ag+(bg-ag)*t+0.5), int(ab+(bb-ab)*t+0.5)))
+}
+
 // AnimState is one damped spring: a value easing toward a target.
 type AnimState struct {
 	Pos float64
@@ -49,7 +97,7 @@ type AnimState struct {
 }
 
 func newSpring(freq, damp float64) AnimState {
-	return AnimState{spr: harmonica.NewSpring(harmonica.FPS(30), freq, damp)}
+	return AnimState{spr: harmonica.NewSpring(harmonica.FPS(animFPS), freq, damp)}
 }
 
 // Update advances the spring one frame toward target.
@@ -91,7 +139,7 @@ func (m Model) onFrame() (Model, tea.Cmd) {
 	m.frame++
 	if m.shimmer > 0 {
 		m.shimmer++
-		if m.shimmer > len(brandName)+6 {
+		if m.shimmer > (len(brandName)+6)*shimmerSpan {
 			m.shimmer = 0
 		}
 	}

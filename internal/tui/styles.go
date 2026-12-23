@@ -3,7 +3,7 @@ package tui
 import (
 	"strings"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 )
 
 // minPanelWidth is the panel's preferred minimum content width — used when the
@@ -13,10 +13,10 @@ const maxPanelWidth = 120
 
 // ThemeColors holds the four mutable colors per palette.
 type ThemeColors struct {
-	Primary   lipgloss.Color
-	Accent    lipgloss.Color
-	Highlight lipgloss.Color
-	Error     lipgloss.Color
+	Primary   Color
+	Accent    Color
+	Highlight Color
+	Error     Color
 }
 
 var normalThemes = [12]ThemeColors{
@@ -70,25 +70,25 @@ var arcadeTheme = ThemeColors{
 
 // Arcade-specific fixed colors — always the same regardless of palette.
 var (
-	arcadeMazeBlue    = lipgloss.Color("27")
-	arcadeGhostRed    = lipgloss.Color("196")
-	arcadeGhostPink   = lipgloss.Color("213")
-	arcadeGhostCyan   = lipgloss.Color("51")
-	arcadeGhostOrange = lipgloss.Color("208")
-	arcadeFrightened  = lipgloss.Color("21") // dark blue (frightened ghosts)
-	arcadeFrightWhite = lipgloss.Color("255")
+	arcadeMazeBlue    = Color("27")
+	arcadeGhostRed    = Color("196")
+	arcadeGhostPink   = Color("213")
+	arcadeGhostCyan   = Color("51")
+	arcadeGhostOrange = Color("208")
+	arcadeFrightened  = Color("21") // dark blue (frightened ghosts)
+	arcadeFrightWhite = Color("255")
 )
 
 // Mutable color vars — reassigned by applyTheme. Default = original theme.
 var (
-	colorPurple  = lipgloss.Color("141")
-	colorGreen   = lipgloss.Color("84")
-	colorYellow  = lipgloss.Color("226")
-	colorDim     = lipgloss.Color("241") // fixed
-	colorRed     = lipgloss.Color("196")
-	colorWhite   = lipgloss.Color("255") // fixed
-	colorBgHover = lipgloss.Color("237") // fixed
-	colorBgChip  = lipgloss.Color("236") // fixed (chip background)
+	colorPurple  = Color("141")
+	colorGreen   = Color("84")
+	colorYellow  = Color("226")
+	colorDim     = Color("241") // fixed
+	colorRed     = Color("196")
+	colorWhite   = Color("255") // fixed
+	colorBgHover = Color("237") // fixed
+	colorBgChip  = Color("236") // fixed (chip background)
 	isArcadeMode = false
 )
 
@@ -163,7 +163,7 @@ func stylePanelBorder(w int) lipgloss.Style {
 	return lipgloss.NewStyle().
 		Border(border).
 		BorderForeground(colorPurple).
-		Width(w).
+		Width(w + 2). // lipgloss v2 counts the border inside Width
 		PaddingLeft(1).
 		PaddingRight(1)
 }
@@ -180,7 +180,7 @@ func styleInputActive(w int) lipgloss.Style {
 	return lipgloss.NewStyle().
 		Border(lipgloss.ThickBorder()).
 		BorderForeground(colorPurple).
-		Width(w).
+		Width(w + 2).
 		PaddingLeft(1)
 }
 
@@ -188,7 +188,7 @@ func styleInputInactive(w int) lipgloss.Style {
 	return lipgloss.NewStyle().
 		Border(lipgloss.NormalBorder()).
 		BorderForeground(colorDim).
-		Width(w).
+		Width(w + 2).
 		PaddingLeft(1)
 }
 
@@ -221,3 +221,11 @@ func divider(w int) string {
 	}
 	return styleDivider.Render(strings.Repeat("┄", iw))
 }
+
+// Color is a terminal colour given as an ANSI-256 index ("141") or hex
+// ("#ff8800"). lipgloss v2 made its Color a constructor rather than a type, so
+// this keeps the palette tables readable while still satisfying color.Color.
+type Color string
+
+// RGBA implements color.Color.
+func (c Color) RGBA() (r, g, b, a uint32) { return lipgloss.Color(string(c)).RGBA() }

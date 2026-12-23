@@ -7,11 +7,11 @@ import (
 	"strings"
 	"testing"
 
+	tea "charm.land/bubbletea/v2"
 	"github.com/aksisonline/gitswitch/internal/git"
 	"github.com/aksisonline/gitswitch/internal/shell"
 	"github.com/aksisonline/gitswitch/internal/storage"
 	ver "github.com/aksisonline/gitswitch/internal/version"
-	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 )
 
@@ -103,7 +103,7 @@ func TestCredentialHelperToggle(t *testing.T) {
 		t.Fatal("should not be installed in a fresh config")
 	}
 
-	next, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	next, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	got := next.(Model)
 	if cmd == nil {
 		t.Fatal("enter on the credential helper item should return a command")
@@ -119,7 +119,7 @@ func TestCredentialHelperToggle(t *testing.T) {
 	}
 
 	// Toggle again: must remove it.
-	next, cmd = final.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	next, cmd = final.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	got = next.(Model)
 	next2, _ := got.Update(runCmd(cmd))
 	final = next2.(Model)
@@ -148,7 +148,7 @@ func TestGuardToggle(t *testing.T) {
 		t.Fatal("guard hook should not be installed in a fresh config")
 	}
 
-	next, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	next, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	got := next.(Model)
 	if cmd == nil {
 		t.Fatal("enter on the guard item should return a command")
@@ -163,7 +163,7 @@ func TestGuardToggle(t *testing.T) {
 	}
 
 	// Toggle again: must remove it.
-	next, cmd = final.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	next, cmd = final.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	got = next.(Model)
 	next2, _ := got.Update(runCmd(cmd))
 	final = next2.(Model)
@@ -181,13 +181,13 @@ func TestAutoPinToggle(t *testing.T) {
 		tabIndex: 1, utilityFocus: 3, autoPinDisabled: false,
 	}
 
-	next, _ := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	next, _ := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	final := next.(Model)
 	if !final.autoPinDisabled {
 		t.Errorf("autoPinDisabled = false after toggling off, statusMsg=%q", final.statusMsg)
 	}
 
-	next, _ = final.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	next, _ = final.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	final = next.(Model)
 	if final.autoPinDisabled {
 		t.Error("autoPinDisabled = true after toggling back on")
@@ -278,7 +278,7 @@ func TestPinKeyOutsideRepo(t *testing.T) {
 		width:    80,
 		height:   24,
 	}
-	next, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'p'}})
+	next, _ := m.Update(tea.KeyPressMsg{Code: 'p', Text: "p"})
 	got, ok := next.(Model)
 	if !ok {
 		t.Fatalf("Update returned %T, want Model", next)
@@ -456,7 +456,7 @@ func TestUpdatePromptNeverInterruptsTheUser(t *testing.T) {
 		t.Errorf("untouched: state = %d, want the update prompt", got.state)
 	}
 
-	touched, _ := base.Update(tea.KeyMsg{Type: tea.KeyDown})
+	touched, _ := base.Update(tea.KeyPressMsg{Code: tea.KeyDown})
 	next, _ = touched.(Model).Update(check)
 	got := next.(Model)
 	if got.state != StateList {
@@ -465,14 +465,14 @@ func TestUpdatePromptNeverInterruptsTheUser(t *testing.T) {
 	if !got.updateAvailable {
 		t.Error("the update should still be flagged for the status line and the u key")
 	}
-	next, _ = got.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'u'}})
+	next, _ = got.Update(tea.KeyPressMsg{Code: 'u', Text: "u"})
 	if next.(Model).state != StateUpdatePrompt {
 		t.Error("u should open the update prompt on request")
 	}
 
 	// "Not now" is remembered for that release.
 	prompt, _ := base.Update(check)
-	skipped, _ := prompt.(Model).Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'n'}})
+	skipped, _ := prompt.(Model).Update(tea.KeyPressMsg{Code: 'n', Text: "n"})
 	if s := skipped.(Model); s.state != StateList || s.skippedUpdate != "v0.6.0" {
 		t.Fatalf("n should close the prompt and remember the release (state=%d skipped=%q)", s.state, s.skippedUpdate)
 	}
@@ -489,11 +489,11 @@ func TestUpdatePromptNamesTheUpdateMechanism(t *testing.T) {
 	m := Model{store: storage.NewAt(t.TempDir()), state: StateUpdatePrompt, width: 80, height: 24,
 		currentVersion: "v0.5.0", latestVersion: "v0.6.0",
 		install: ver.Install{Method: ver.MethodBrew, Formula: ver.StableFormula}}
-	if view := ansi.Strip(m.View()); !strings.Contains(view, "brew upgrade gitswitch") {
+	if view := ansi.Strip(m.View().Content); !strings.Contains(view, "brew upgrade gitswitch") {
 		t.Errorf("a Homebrew install should be told it updates with brew:\n%s", view)
 	}
 	m.install = ver.Install{}
-	if view := ansi.Strip(m.View()); strings.Contains(view, "brew") {
+	if view := ansi.Strip(m.View().Content); strings.Contains(view, "brew") {
 		t.Errorf("a script install should not mention brew:\n%s", view)
 	}
 }
@@ -513,7 +513,7 @@ func TestSetupWizardKeyboardFlow(t *testing.T) {
 	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
 
 	m := Model{store: storage.NewAt(t.TempDir()), state: StateWizardWelcome, onboarding: true}
-	key := func(m Model, k tea.KeyMsg) Model {
+	key := func(m Model, k tea.KeyPressMsg) Model {
 		next, cmd := m.Update(k)
 		got := next.(Model)
 		if msg := runCmd(cmd); msg != nil {
@@ -524,12 +524,12 @@ func TestSetupWizardKeyboardFlow(t *testing.T) {
 		}
 		return got
 	}
-	enter, down := tea.KeyMsg{Type: tea.KeyEnter}, tea.KeyMsg{Type: tea.KeyDown}
+	enter, down := tea.KeyPressMsg{Code: tea.KeyEnter}, tea.KeyPressMsg{Code: tea.KeyDown}
 
 	if got := key(key(m, down), enter); got.state != StateList || got.onboarding {
 		t.Errorf("'Skip for now' should leave setup (state=%d onboarding=%v)", got.state, got.onboarding)
 	}
-	if got := key(m, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'s'}}); got.state != StateList {
+	if got := key(m, tea.KeyPressMsg{Code: 's', Text: "s"}); got.state != StateList {
 		t.Errorf("s should skip setup, state=%d", got.state)
 	}
 
@@ -544,7 +544,7 @@ func TestSetupWizardKeyboardFlow(t *testing.T) {
 		t.Errorf("'Add manually' should open the form (state=%d form=%v)", got.state, got.form != nil)
 	}
 	// Esc from the form returns to the add-account menu while setup is running.
-	if got = key(got, tea.KeyMsg{Type: tea.KeyEsc}); got.state != StateWizardAddMore {
+	if got = key(got, tea.KeyPressMsg{Code: tea.KeyEscape}); got.state != StateWizardAddMore {
 		t.Errorf("esc from the form during setup went to state %d, want Add account", got.state)
 	}
 }

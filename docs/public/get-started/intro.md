@@ -72,5 +72,3 @@ gitswitch is a router, not a vault. Your commits stay in git, your keys stay in 
 - **[Multi-account GitHub](/docs/guides/multi-github)** — the most common setup, start to finish
 - **[AI Coding Agents](/docs/ai/ai-agents)** — stop your agent committing as the wrong person
 - **[CLI Reference](/docs/cli/commands)** — every command and flag
-
-There is also a hidden arcade mode. We're not going to tell you what it does. ([Fine, here.](/docs/extras/arcade))

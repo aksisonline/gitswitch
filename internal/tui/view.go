@@ -2,11 +2,12 @@ package tui
 
 import (
 	"fmt"
+	"math"
 	"strings"
 
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/aksisonline/gitswitch/internal/git"
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
 )
 
 const brandName = "Gitswitch"
@@ -24,7 +25,17 @@ func (m Model) applyColors() {
 	applyTheme(normalThemes[theme], false)
 }
 
-func (m Model) View() string {
+// View is the bubbletea entry point: the rendered screen plus the terminal
+// modes (alternate screen, mouse motion) the program wants.
+func (m Model) View() tea.View {
+	v := tea.NewView(m.render())
+	v.AltScreen = true
+	v.MouseMode = tea.MouseModeAllMotion
+	return v
+}
+
+// render draws the current screen as one string.
+func (m Model) render() string {
 	s := m.screen()
 	top, left := m.origin(s)
 	lines := s.lines
@@ -93,6 +104,8 @@ func (m Model) screenAt(d int) screen {
 		m.drawWizardDone(c)
 	case StateShellConfirm:
 		m.drawShellConfirm(c)
+	case StateEditorPick:
+		m.drawEditorPick(c)
 	default:
 		score()
 		switch {
@@ -137,15 +150,15 @@ func (m Model) brandTitle() string {
 	if m.shimmer == 0 {
 		return styleTitle.Render(name)
 	}
-	glint := lipgloss.NewStyle().Bold(true).Foreground(colorWhite)
-	center := m.shimmer - 3
+	// A soft band glides across: each letter blends toward white by how close
+	// it is to the band's centre, so the glint moves smoothly instead of
+	// hopping a whole letter at a time.
+	center := float64(m.shimmer)/shimmerSpan - 3
 	var b strings.Builder
 	for i, r := range name {
-		if d := i - center; d >= -1 && d <= 1 {
-			b.WriteString(glint.Render(string(r)))
-		} else {
-			b.WriteString(styleTitle.Render(string(r)))
-		}
+		d := math.Abs(float64(i) - center)
+		t := math.Max(0, 1-d/3)
+		b.WriteString(styleTitle.Foreground(mixColor(colorPurple, colorWhite, t*t*(3-2*t))).Render(string(r)))
 	}
 	return b.String()
 }
@@ -341,7 +354,7 @@ func (m Model) drawDeleteConfirm(c *canvas) {
 		if m.arcadeMode {
 			title, body = fmt.Sprintf("GAME OVER?  '%s'", p.Nickname), "THIS ACTION CANNOT BE UNDONE."
 		}
-		chip := lipgloss.NewStyle().Background(colorRed).Foreground(lipgloss.Color("0")).Bold(true).Padding(0, 1).Render("WARNING")
+		chip := lipgloss.NewStyle().Background(colorRed).Foreground(Color("0")).Bold(true).Padding(0, 1).Render("WARNING")
 		c.add("  " + chip + "  " + styleDeleteTitle.Render(title))
 		c.add("  " + styleCurrent.Render(p.UserName+"  ·  "+p.Email))
 		c.gap()

@@ -7,6 +7,21 @@ Format: `[version] — date — summary`
 
 ## [Unreleased]
 
+### What's New
+- **A simpler Utilities and Settings screen** — you now see just the essentials (auto-switching, the wrong-author commit guard, and the colour theme), and press `a` to reveal every control; press `a` again to tuck them away, and gitswitch remembers which view you prefer.
+- **Choose your editor when you click Edit** — gitswitch now asks which editor to open your config file in, listing the ones installed on your computer (such as `edit`, `nano`, `micro`, `vim` or VS Code) plus your `$VISUAL` / `$EDITOR` if set; if only one is available it just opens.
+
+### Bug Fixes
+- **Hovering over an editor in the Edit picker now highlights it** — the pointer used to be ignored there, and clicking a row in a long, scrolled list could open the wrong editor.
+- **The arcade-mode command is a proper secret now** — `gitswitch pacman` no longer shows up in `--help`, tab completion or the docs.
+- **Editors that need extra options now open properly** — setting `$EDITOR` to something like `code --wait` used to fail because the whole text was treated as one program name.
+
+### Under the Hood
+- **Smoother animations** — motion now runs at 60 frames a second (up from 30), the launch shine glides across the title letter by letter instead of jumping, and the glow on a freshly switched profile fades out instead of blinking (set `GITSWITCH_REDUCE_MOTION=1` to turn decorative motion off).
+- **Moved to the next generation of the terminal UI toolkit** — gitswitch now runs on Bubble Tea v2, which draws only what changed on screen, so animations and mouse hover feel smoother and flicker less (nothing looks or behaves differently).
+
+## [v0.6.1] — 2026-12-16
+
 ### Bug Fixes
 - **SSH keys in a folder with a space in its name now work** — if your key lived somewhere like `~/my keys/id_work`, every push over SSH failed even though switching profiles said it succeeded; the path is now written the way git expects, so the key is found.
 - **Pinning a repo no longer changes your GitHub CLI account everywhere** — `gitswitch pin` used to flip the one account `gh` uses on your whole machine, so another repo or terminal could suddenly run `gh` commands as the wrong person; now only the pinned repo uses its account (pins rely on Session Isolation, which `pin` turns on for you).

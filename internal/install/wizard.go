@@ -10,14 +10,15 @@ package install
 
 import (
 	"fmt"
+	"image/color"
 	"io"
 	"os"
 	"strings"
 
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/aksisonline/gitswitch/internal/git"
 	"github.com/aksisonline/gitswitch/internal/shell"
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 )
 
@@ -74,7 +75,7 @@ func Run(cfg Config) (Options, error) {
 	}
 
 	m := newModel(sh, fw, cfg.HTTPSDefault, cfg.GuardDefault)
-	p := tea.NewProgram(m, tea.WithAltScreen())
+	p := tea.NewProgram(m)
 	result, err := p.Run()
 	if err != nil {
 		return opts, err
@@ -254,7 +255,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
-	case tea.KeyMsg:
+	case tea.KeyPressMsg:
 		switch msg.String() {
 		case "q", "esc", "ctrl+c":
 			m.cancelled = true
@@ -271,7 +272,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case "n", "N":
 			m.cursor = 1
 			return m.commit()
-		case "enter", " ":
+		case "enter", "space":
 			return m.commit()
 		}
 	}
@@ -392,7 +393,14 @@ func (m model) copy() stepCopy {
 	return stepCopy{}
 }
 
-func (m model) View() string {
+// View wraps the rendered board with the alternate-screen mode.
+func (m model) View() tea.View {
+	v := tea.NewView(m.viewString())
+	v.AltScreen = true
+	return v
+}
+
+func (m model) viewString() string {
 	if m.width == 0 {
 		return ""
 	}
@@ -463,7 +471,7 @@ func (m model) render(outer, d int) []string {
 	panel := lipgloss.NewStyle().
 		Border(lipgloss.RoundedBorder()).
 		BorderForeground(cPrimary).
-		Width(outer-2).
+		Width(outer).
 		Padding(padV, 1).
 		Render(strings.Join(body, "\n"))
 	lines = append(lines, strings.Split(panel, "\n")...)
@@ -518,7 +526,7 @@ func (m model) stepLines(w, d int) []string {
 
 	if d != dTight {
 		out = gap(out)
-		label := func(s string, col lipgloss.Color) string {
+		label := func(s string, col color.Color) string {
 			return lipgloss.NewStyle().Foreground(col).Bold(true).Width(8).Render(s)
 		}
 		example := []string{
@@ -532,7 +540,7 @@ func (m model) stepLines(w, d int) []string {
 			box := lipgloss.NewStyle().
 				Border(lipgloss.NormalBorder()).
 				BorderForeground(cDim).
-				Width(w-2).
+				Width(w).
 				Padding(0, 1).
 				Render(strings.Join(example, "\n"))
 			out = append(out, strings.Split(box, "\n")...)

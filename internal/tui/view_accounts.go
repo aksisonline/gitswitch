@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 )
 
 // tabNames returns the three tab labels for the current mode.
@@ -138,8 +138,8 @@ func (m Model) drawProfiles(c *canvas, maxRows int) {
 
 		switch {
 		case flashing && i == m.selFlashProfile: // arcade: the picked row strobes
-			bg := []lipgloss.Color{colorYellow, arcadeGhostCyan, lipgloss.Color("255")}[m.selFlashFrame%3]
-			bar := lipgloss.NewStyle().Background(bg).Foreground(lipgloss.Color("0")).Bold(true)
+			bg := []Color{colorYellow, arcadeGhostCyan, Color("255")}[m.selFlashFrame%3]
+			bar := lipgloss.NewStyle().Background(bg).Foreground(Color("0")).Bold(true)
 			c.mark(zProfile, i, bar.Render(padTo("ᗧ ★ "+nick+"  "+sec, c.w)))
 		case i == m.cursor && !flashing:
 			// Whole row is one highlighted bar with a leading arrow — unmistakable cursor.
@@ -148,8 +148,10 @@ func (m Model) drawProfiles(c *canvas, maxRows int) {
 				arrow = "ᗧ"
 			}
 			bar := styleItemActive(c.w)
-			if glow && m.flashLeft%4 >= 2 {
-				bar = bar.Foreground(colorGreen)
+			if glow {
+				// Fade the green glow out (eased) instead of blinking.
+				f := float64(m.flashLeft) / flashFrames
+				bar = bar.Foreground(mixColor(colorYellow, colorGreen, f*f))
 			}
 			c.mark(zProfile, i, bar.Render(truncate(arrow+" "+glyph+" "+nick+"  "+sec, c.w)))
 		default:

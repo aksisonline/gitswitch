@@ -3,8 +3,8 @@ package tui
 import (
 	"strings"
 
-	"github.com/charmbracelet/huh"
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/huh/v2"
+	"charm.land/lipgloss/v2"
 )
 
 // profileFormData is heap-allocated and pointed to by Model so that huh's
@@ -33,8 +33,12 @@ func (e errRequired) Error() string { return e.label + " is required" }
 
 // huhTheme builds a huh theme from the current (already theme-applied) color
 // vars so forms match the active palette / arcade skin.
-func huhTheme() *huh.Theme {
-	t := huh.ThemeBase()
+func huhTheme() huh.Theme {
+	return huh.ThemeFunc(buildHuhStyles)
+}
+
+func buildHuhStyles(isDark bool) *huh.Styles {
+	t := huh.ThemeBase(isDark)
 
 	t.Focused.Base = t.Focused.Base.
 		BorderForeground(colorPurple)

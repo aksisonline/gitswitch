@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	tea "charm.land/bubbletea/v2"
 	"github.com/aksisonline/gitswitch/internal/credential"
 	"github.com/aksisonline/gitswitch/internal/git"
 	"github.com/aksisonline/gitswitch/internal/history"
@@ -18,7 +19,6 @@ import (
 	"github.com/aksisonline/gitswitch/internal/tui"
 	ver "github.com/aksisonline/gitswitch/internal/version"
 	skill "github.com/aksisonline/gitswitch/skills/gitswitch"
-	tea "github.com/charmbracelet/bubbletea"
 	"github.com/spf13/cobra"
 )
 
@@ -97,7 +97,7 @@ then walks you through connecting a GitHub account — nothing else to run first
 		if err != nil {
 			return err
 		}
-		result, err := tea.NewProgram(m, tea.WithAltScreen(), tea.WithMouseAllMotion()).Run()
+		result, err := tea.NewProgram(m).Run()
 		if err != nil {
 			return err
 		}
@@ -717,10 +717,11 @@ For just the version number, with no network access, use 'gitswitch --version'.`
 }
 
 var pacmanCmd = &cobra.Command{
-	Use:   "pacman",
-	Short: "Toggle arcade mode for the profile picker",
-	Long:  "Toggles arcade mode — a retro skin for the profile picker — and opens it. Run it again to turn it back off.",
-	Args:  noArgs,
+	Use:    "pacman",
+	Hidden: true, // easter egg, like snake: kept out of help, docs and completion
+	Short:  "Toggle arcade mode for the profile picker",
+	Long:   "Toggles arcade mode — a retro skin for the profile picker — and opens it. Run it again to turn it back off.",
+	Args:   noArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		if err := ensureInitialized(); err != nil {
 			return err
@@ -739,7 +740,7 @@ var pacmanCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		_, err = tea.NewProgram(m, tea.WithAltScreen(), tea.WithMouseAllMotion()).Run()
+		_, err = tea.NewProgram(m).Run()
 		return err
 	},
 }
@@ -1578,7 +1579,7 @@ func main() {
 	for _, c := range []*cobra.Command{versionCmd, upgradeCmd, betaCmd, stableCmd} {
 		c.GroupID = "channels"
 	}
-	for _, c := range []*cobra.Command{reauthorCmd, skillsCmd, pacmanCmd} {
+	for _, c := range []*cobra.Command{reauthorCmd, skillsCmd} {
 		c.GroupID = "extras"
 	}
 	rootCmd.SetHelpCommandGroupID("extras")

@@ -4,13 +4,14 @@ import (
 	"fmt"
 	"path/filepath"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 )
 
 // Settings items (indices match settingsFocus):
 //   0 = Config Location  (display + edit button)
 //   1 = Theme            (cycle with ← →)
 //   2 = Shell Alias      (editable shortcut name, default "gs")
+// The simple view shows only the theme; advanced shows all four.
 
 // Chip labels double as mouse targets — the handler looks for these strings.
 const (
@@ -21,7 +22,7 @@ const (
 // themeSwatch previews a palette as four colored dots.
 func themeSwatch(tc ThemeColors) string {
 	out := ""
-	for _, col := range []lipgloss.Color{tc.Primary, tc.Accent, tc.Highlight, tc.Error} {
+	for _, col := range []Color{tc.Primary, tc.Accent, tc.Highlight, tc.Error} {
 		out += lipgloss.NewStyle().Foreground(col).Render("●")
 	}
 	return out
@@ -65,11 +66,17 @@ func (m Model) drawSettings(c *canvas) {
 		aliasDetail = lipgloss.NewStyle().Foreground(colorGreen).Render("●") + " " + styleCurrentVal.Render(m.shellAlias)
 	}
 
-	m.drawItems(c, m.settingsFocus, []itemView{
+	all := []itemView{
 		{title: configTitle, right: chip.Render(chipEdit), detail: dim.Render(filepath.Join(m.store.ConfigDir(), "config.yaml"))},
 		{title: themeTitle, right: styleBrand.Render("← →"), detail: themeDetail},
 		{title: aliasTitle, right: chip.Render(chipRename), detail: aliasDetail},
-	})
+	}
+	vis := m.settingsItems()
+	items := make([]itemView, len(vis))
+	for i, orig := range vis {
+		items[i] = all[orig]
+	}
+	m.drawItems(c, posOf(vis, m.settingsFocus), items)
 
 	if c.d != dTight {
 		c.blank()
@@ -81,11 +88,11 @@ func (m Model) drawSettings(c *canvas) {
 	case m.aliasEditing:
 		hints = [][2]string{{"enter", "save"}, {"esc", "cancel"}}
 	case m.settingsFocus == 0:
-		hints = [][2]string{{"↑/↓", "move"}, {"enter", "open in editor"}, {"tab", "next tab"}, {"q", "quit"}}
+		hints = [][2]string{{"↑/↓", "move"}, {"enter", "choose editor"}, {"a", m.viewToggleHint()}, {"tab", "next tab"}, {"q", "quit"}}
 	case m.settingsFocus == 2:
-		hints = [][2]string{{"↑/↓", "move"}, {"enter", "on/off"}, {"e", "rename"}, {"tab", "next tab"}, {"q", "quit"}}
+		hints = [][2]string{{"↑/↓", "move"}, {"enter", "on/off"}, {"e", "rename"}, {"a", m.viewToggleHint()}, {"tab", "next tab"}, {"q", "quit"}}
 	default:
-		hints = [][2]string{{"↑/↓", "move"}, {"← →", "change theme"}, {"tab", "next tab"}, {"q", "quit"}}
+		hints = [][2]string{{"↑/↓", "move"}, {"← →", "change theme"}, {"a", m.viewToggleHint()}, {"tab", "next tab"}, {"q", "quit"}}
 	}
 	c.footer(m, hints)
 }

@@ -1,6 +1,6 @@
 package tui
 
-import "github.com/charmbracelet/lipgloss"
+import "charm.land/lipgloss/v2"
 
 // Utility items (indices match utilityFocus):
 //   0 = Shell Integration       (toggleable)
@@ -16,14 +16,16 @@ func (m Model) drawUtilities(c *canvas) {
 	}
 	m.drawTabs(c)
 
-	items := make([]itemView, len(utilItemSpecs))
-	for i, spec := range utilItemSpecs {
+	vis := m.utilItems()
+	items := make([]itemView, len(vis))
+	for i, orig := range vis {
+		spec := utilItemSpecs[orig]
 		title, desc := spec.title, spec.desc
 		if m.arcadeMode {
 			title, desc = spec.arcadeTitle, spec.arcadeDesc
 		}
 		toggle := renderToggle(spec.enabled(m))
-		if m.busyItem == i+1 {
+		if m.busyItem == orig+1 {
 			toggle = m.renderToggleBusy()
 		}
 		items[i] = itemView{
@@ -32,7 +34,7 @@ func (m Model) drawUtilities(c *canvas) {
 			detail: lipgloss.NewStyle().Foreground(colorDim).Render(desc),
 		}
 	}
-	m.drawItems(c, m.utilityFocus, items)
+	m.drawItems(c, posOf(vis, m.utilityFocus), items)
 
 	if c.d != dTight {
 		c.blank()
@@ -41,6 +43,7 @@ func (m Model) drawUtilities(c *canvas) {
 	c.footer(m, [][2]string{
 		{"↑/↓", "move"},
 		{"enter", "toggle"},
+		{"a", m.viewToggleHint()},
 		{"tab", "next tab"},
 		{"q", "quit"},
 	})

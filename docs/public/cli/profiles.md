@@ -84,7 +84,7 @@ profiles:
 
 Empty fields are omitted. `active: true` marks the last account you switched to. Written atomically with mode `0600`.
 
-You can hand-edit it — the Settings tab even opens it in your `$EDITOR` and reloads when you're done — but a YAML syntax error means gitswitch can load *nothing*, so prefer the CLI or UI for anything routine.
+You can hand-edit it — the Settings tab even opens it in your editor and reloads when you're done — but a YAML syntax error means gitswitch can load *nothing*, so prefer the CLI or UI for anything routine.
 
 > **Upgrading from an older version?** gitswitch migrates `profiles.json` → `config.yaml` on first run and leaves `profiles.json.v1.bak` behind as a safety net. Nothing to do.
 

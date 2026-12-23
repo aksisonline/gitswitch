@@ -9,7 +9,7 @@ description: Every gitswitch command and flag
 | **[Identity](#identity)** | `login` `add` `switch` `list` `current` `remove` `init` |
 | **[Setup & Session Isolation](#session-isolation)** | `shell` `doctor` `pin` `unpin` `guard` `xcode` `uninstall` |
 | **[Updates & Channels](#channels)** | `version` `upgrade` `beta` `stable` |
-| **[Extras](#extras)** | `reauthor` `skills` `pacman` `completion` `help` |
+| **[Extras](#extras)** | `reauthor` `skills` `completion` `help` |
 
 Plus [`gitswitch`](#gitswitch--the-interactive-ui) with no arguments, and [`gitswitch <nickname>`](#gitswitch-nickname--quick-switch) as a shortcut.
 
@@ -61,8 +61,10 @@ Three tabs — **Accounts**, **Utilities**, **Settings** — reachable with `1` 
 
 The mouse works throughout: hover moves focus, clicks select and toggle, the scroll wheel moves through lists.
 
-**Utilities tab** — five toggles: Shell Integration, Session Isolation, HTTPS Credential Helper, Auto-pin Repeat Repos, Pre-commit Guard.
-**Settings tab** — theme (`←` `→`), config file location (opens it in `$EDITOR`), and the `gs` shell alias (rename with `e`, toggle with `enter`).
+**Utilities tab** — the simple view shows Shell Integration and Pre-commit Guard. Press `a` for the advanced view, which adds Session Isolation, HTTPS Credential Helper and Auto-pin Repeat Repos.
+**Settings tab** — the simple view shows the theme (`←` `→`). Press `a` for the advanced view: config file location (press `enter` or click *edit* and choose which installed editor opens it), and the `gs` shell alias (rename with `e`, toggle with `enter`).
+
+Your simple/advanced choice is remembered between launches.
 
 The line under each tab's content is the status line: it shows what gitswitch is doing (with a spinner), the result of the last action, or a pending update.
 
@@ -346,14 +348,6 @@ Rewrites author and committer on commits between `<base>` and `HEAD`. `<base>` i
 | `--yes` / `-y` | No confirmations — for scripts and agents. |
 
 This rewrites history. Full context in [AI Coding Agents](/docs/ai/ai-agents).
-
-## `pacman`
-
-```bash
-gitswitch pacman
-```
-
-Toggles [arcade mode](/docs/extras/arcade) on or off for every future launch. No, we won't explain it here.
 
 ## `completion`
 

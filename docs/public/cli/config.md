@@ -32,7 +32,7 @@ profiles:
 
 Written by `add`, `login`, `remove`, and the editor in the UI. Full field reference: [Account Fields](/docs/cli/profiles).
 
-Open it from the UI's **Settings** tab → *Config Location* — it launches your `$EDITOR` and reloads your accounts as soon as you save.
+Open it from the UI's **Settings** tab (press `a` for the advanced view) → *Config Location* — it asks which editor to use (any installed on your machine, plus `$VISUAL` / `$EDITOR` if set) and reloads your accounts as soon as you save.
 
 ## `config.json` — preferences
 
@@ -41,9 +41,7 @@ Open it from the UI's **Settings** tab → *Config Location* — it launches you
   "color_theme": 3,
   "show_username": false,
   "shell_alias": "gs",
-  "shell_alias_disabled": false,
-  "arcade_hi_score": 7400,
-  "arcade_mode": false
+  "shell_alias_disabled": false
 }
 ```
 
@@ -53,8 +51,6 @@ Open it from the UI's **Settings** tab → *Config Location* — it launches you
 | `show_username` | `false` | Show GitHub usernames instead of emails in the list. `v` toggles it. |
 | `shell_alias` | `"gs"` | The short alias installed with shell integration. |
 | `shell_alias_disabled` | `false` | Turn the alias off. |
-| `arcade_hi_score` | — | Your [arcade mode](/docs/extras/arcade) high score. Yes, really. |
-| `arcade_mode` | `false` | Whether `gitswitch pacman` left arcade mode on. |
 | `shell_enabled` | — | Internal: shell integration state. |
 | `splash_seen_020` | — | Internal: whether the one-time upgrade splash has been shown. |
 
