@@ -7,6 +7,8 @@ Format: `[version] — date — summary`
 
 ## [Unreleased]
 
+## [v0.7.0] — 2026-12-23
+
 ### What's New
 - **A simpler Utilities and Settings screen** — you now see just the essentials (auto-switching, the wrong-author commit guard, and the colour theme), and press `a` to reveal every control; press `a` again to tuck them away, and gitswitch remembers which view you prefer.
 - **Choose your editor when you click Edit** — gitswitch now asks which editor to open your config file in, listing the ones installed on your computer (such as `edit`, `nano`, `micro`, `vim` or VS Code) plus your `$VISUAL` / `$EDITOR` if set; if only one is available it just opens.
