@@ -378,3 +378,84 @@ func TestUninstallCredentialHelper_RemovesOnlyOurs(t *testing.T) {
 		t.Errorf("second uninstall should be a no-op, got: %v", err)
 	}
 }
+
+func TestClearIdentity_RemovesDuplicateEntries(t *testing.T) {
+	isolatedGitConfig(t)
+	cfgPath := os.Getenv("GIT_CONFIG_GLOBAL")
+	content := "[user]\n\tname = Alice\n\temail = alice@example.com\n[user]\n\tname = Bob\n\temail = bob@example.com\n"
+	if err := os.WriteFile(cfgPath, []byte(content), 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	getAll := func(key string) []string {
+		t.Helper()
+		out, err := exec.Command("git", "config", "--global", "--get-all", key).Output()
+		if err != nil {
+			return nil
+		}
+		var vals []string
+		for _, l := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+			if l != "" {
+				vals = append(vals, l)
+			}
+		}
+		return vals
+	}
+
+	if got := getAll("user.name"); len(got) != 2 {
+		t.Fatalf("expected 2 user.name entries before ClearIdentity, got %d: %v", len(got), got)
+	}
+	if got := getAll("user.email"); len(got) != 2 {
+		t.Fatalf("expected 2 user.email entries before ClearIdentity, got %d: %v", len(got), got)
+	}
+
+	if err := New(true).ClearIdentity(); err != nil {
+		t.Fatalf("ClearIdentity: %v", err)
+	}
+
+	if got := getAll("user.name"); len(got) != 0 {
+		t.Errorf("expected 0 user.name entries after ClearIdentity, got %d: %v", len(got), got)
+	}
+	if got := getAll("user.email"); len(got) != 0 {
+		t.Errorf("expected 0 user.email entries after ClearIdentity, got %d: %v", len(got), got)
+	}
+}
+
+func TestUseConfigOnly_Lifecycle(t *testing.T) {
+	isolatedGitConfig(t)
+
+	changed, err := EnableUseConfigOnly()
+	if err != nil || !changed {
+		t.Fatalf("first EnableUseConfigOnly = (%v, %v), want (true, nil)", changed, err)
+	}
+	changed, err = EnableUseConfigOnly()
+	if err != nil || changed {
+		t.Fatalf("second EnableUseConfigOnly = (%v, %v), want (false, nil)", changed, err)
+	}
+
+	// Verify git commit fails with empty global identity (no OS-guessed commit).
+	repo := t.TempDir()
+	if err := exec.Command("git", "-C", repo, "init").Run(); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(repo, "README.md"), []byte("hi\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := exec.Command("git", "-C", repo, "add", "README.md").Run(); err != nil {
+		t.Fatal(err)
+	}
+	if err := exec.Command("git", "-C", repo, "commit", "-m", "initial").Run(); err == nil {
+		t.Fatal("git commit succeeded unexpectedly with user.useConfigOnly=true and no identity")
+	}
+
+	if err := DisableUseConfigOnly(); err != nil {
+		t.Fatalf("DisableUseConfigOnly: %v", err)
+	}
+	if got := gitConfigValue(t, "user.useConfigOnly"); got != "" {
+		t.Errorf("user.useConfigOnly should be unset, got %q", got)
+	}
+	// Second disable is a no-op.
+	if err := DisableUseConfigOnly(); err != nil {
+		t.Errorf("second DisableUseConfigOnly should be a no-op, got: %v", err)
+	}
+}

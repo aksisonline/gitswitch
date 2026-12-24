@@ -548,3 +548,135 @@ func TestSetupWizardKeyboardFlow(t *testing.T) {
 		t.Errorf("esc from the form during setup went to state %d, want Add account", got.state)
 	}
 }
+
+func TestDeleteConfirmKeysLastProfile(t *testing.T) {
+	m := Model{
+		store:      storage.NewAt(t.TempDir()),
+		profiles:   []storage.Profile{{Nickname: "personal", UserName: "Ada", Email: "ada@example.com"}},
+		state:      StateDeleteConfirm,
+		width:      80,
+		height:     24,
+		formFields: [6]string{"personal", "Ada", "ada@example.com", "", "", ""},
+	}
+
+	next, _ := m.Update(tea.KeyPressMsg{Code: 'a', Text: "a"})
+	got := next.(Model)
+	if !got.deleteShowDetails {
+		t.Fatal("pressing 'a' should toggle deleteShowDetails on")
+	}
+
+	next, _ = got.Update(tea.KeyPressMsg{Code: 'a', Text: "a"})
+	got = next.(Model)
+	if got.deleteShowDetails {
+		t.Fatal("pressing 'a' again should toggle deleteShowDetails off")
+	}
+
+	got.deleteShowDetails = true
+	next, _ = got.Update(tea.KeyPressMsg{Code: tea.KeyEscape})
+	got = next.(Model)
+	if got.deleteShowDetails {
+		t.Error("pressing 'esc' should reset deleteShowDetails to false")
+	}
+	if got.state != StateEdit {
+		t.Errorf("pressing 'esc' went to state %d, want StateEdit (%d)", got.state, StateEdit)
+	}
+
+	m.deleteShowDetails = false
+	_, cmd := m.Update(tea.KeyPressMsg{Code: 'c', Mod: tea.ModCtrl})
+	if msg := runCmd(cmd); msg == nil {
+		t.Fatal("pressing ctrl+c should return a quit command")
+	} else if _, ok := msg.(tea.QuitMsg); !ok {
+		t.Errorf("ctrl+c returned %T, want tea.QuitMsg", msg)
+	}
+}
+
+func TestConfirmDeleteLastProfileClearsGitAndSkipsOnboarding(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	gitconfig := filepath.Join(home, "gitconfig")
+	if err := os.WriteFile(gitconfig, nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("GIT_CONFIG_GLOBAL", gitconfig)
+	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+
+	if err := exec.Command("git", "config", "--global", "user.name", "Ada Lovelace").Run(); err != nil {
+		t.Fatal(err)
+	}
+	if err := exec.Command("git", "config", "--global", "user.email", "ada@example.com").Run(); err != nil {
+		t.Fatal(err)
+	}
+
+	st := storage.NewAt(t.TempDir())
+	if err := st.Add("personal", "Ada Lovelace", "ada@example.com", "", "", ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.SetActive("personal"); err != nil {
+		t.Fatal(err)
+	}
+
+	m, err := New(st, "v0.7.0", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.state = StateDeleteConfirm
+	m.cursor = 0
+	m.deleteShowDetails = true
+
+	next, _ := m.confirmDelete()
+	got := next.(Model)
+	if got.statusIsErr {
+		t.Fatalf("unexpected error status: %q", got.statusMsg)
+	}
+	if got.state != StateList {
+		t.Errorf("state = %d, want StateList (%d)", got.state, StateList)
+	}
+	if got.deleteShowDetails {
+		t.Error("deleteShowDetails should reset to false after confirmDelete")
+	}
+	if !got.useConfigOnlyManaged {
+		t.Error("useConfigOnlyManaged should be true after deleting the last profile")
+	}
+
+	name, email, _ := git.New(true).GetUser()
+	if name != "" || email != "" {
+		t.Errorf("expected global user.name/email cleared, got (%q, %q)", name, email)
+	}
+	out, err := exec.Command("git", "config", "--global", "--get", "user.useConfigOnly").Output()
+	if err != nil {
+		t.Fatalf("reading user.useConfigOnly: %v", err)
+	}
+	if strings.TrimSpace(string(out)) != "true" {
+		t.Errorf("user.useConfigOnly = %q, want \"true\"", strings.TrimSpace(string(out)))
+	}
+
+	prefs, err := st.LoadPrefs()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !prefs.UseConfigOnlyManaged {
+		t.Error("prefs.UseConfigOnlyManaged should be persisted as true")
+	}
+
+	reopened, err := New(st, "v0.7.0", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if reopened.state != StateList {
+		t.Errorf("reopened state = %d, want StateList (%d)", reopened.state, StateList)
+	}
+	if len(reopened.profiles) != 0 {
+		t.Errorf("reopened profiles = %d, want 0", len(reopened.profiles))
+	}
+
+	// A brand-new empty directory (no config.yaml) must still open onboarding.
+	freshDir := t.TempDir()
+	freshStore := storage.NewAt(freshDir)
+	fresh, err := New(freshStore, "v0.7.0", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fresh.state != StateWizardWelcome {
+		t.Errorf("fresh dir state = %d, want StateWizardWelcome (%d)", fresh.state, StateWizardWelcome)
+	}
+}

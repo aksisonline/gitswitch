@@ -131,6 +131,12 @@ type Model struct {
 	// cmd/gitswitch/main.go). Zero value (false) means enabled — mirrors
 	// storage.Prefs.AutoPinDisabled.
 	autoPinDisabled bool
+	// useConfigOnlyManaged records whether gitswitch itself set global
+	// user.useConfigOnly=true after deleting the active/last profile.
+	useConfigOnlyManaged bool
+	// deleteShowDetails toggles between simple and advanced copy in the
+	// last-profile delete confirmation dialog.
+	deleteShowDetails bool
 	// guardEnabled reflects git.IsGuardHookInstalled() — whether the global
 	// pre-commit identity guard hook is active.
 	guardEnabled bool
@@ -290,6 +296,7 @@ func New(store *storage.Store, currentVersion, whatsNewBody string) (*Model, err
 		aliasInput:              aliasInput,
 		arcadeMode:              prefs.ArcadeMode,
 		autoPinDisabled:         prefs.AutoPinDisabled,
+		useConfigOnlyManaged:    prefs.UseConfigOnlyManaged,
 		skippedUpdate:           prefs.SkippedUpdate,
 		advanced:                prefs.AdvancedSettings,
 		install:                 ver.DetectInstall(),
@@ -320,7 +327,7 @@ func New(store *storage.Store, currentVersion, whatsNewBody string) (*Model, err
 		}
 	}
 	if !m.arcadeMode {
-		if len(profiles) == 0 {
+		if len(profiles) == 0 && !store.HasConfig() {
 			m.state = StateWizardWelcome
 			m.onboarding = true
 		}
@@ -348,21 +355,27 @@ func (m Model) Init() tea.Cmd {
 	return versionCmd
 }
 
+// isActiveProfile reports whether p is currently active in storage or global git config.
+func (m Model) isActiveProfile(p storage.Profile) bool {
+	return p.Active || (m.active != nil && m.active.Nickname == p.Nickname)
+}
+
 // savePrefs persists all current preference fields in one place so callers
 // never accidentally clobber a field by omitting it from a struct literal.
 func (m *Model) savePrefs() error {
 	return m.store.SavePrefs(storage.Prefs{
-		ColorTheme:         m.colorTheme,
-		SplashSeen020:      m.splashSeen020,
-		ShellEnabled:       m.shellEnabled,
-		ShowUsername:       m.showUsername,
-		ShellAlias:         m.shellAlias,
-		ShellAliasDisabled: m.shellAliasDisabled,
-		ArcadeHiScore:      m.hiScore,
-		ArcadeMode:         m.arcadeMode,
-		AutoPinDisabled:    m.autoPinDisabled,
-		SkippedUpdate:      m.skippedUpdate,
-		AdvancedSettings:   m.advanced,
+		ColorTheme:           m.colorTheme,
+		SplashSeen020:        m.splashSeen020,
+		ShellEnabled:         m.shellEnabled,
+		ShowUsername:         m.showUsername,
+		ShellAlias:           m.shellAlias,
+		ShellAliasDisabled:   m.shellAliasDisabled,
+		ArcadeHiScore:        m.hiScore,
+		ArcadeMode:           m.arcadeMode,
+		AutoPinDisabled:      m.autoPinDisabled,
+		UseConfigOnlyManaged: m.useConfigOnlyManaged,
+		SkippedUpdate:        m.skippedUpdate,
+		AdvancedSettings:     m.advanced,
 	})
 }
 

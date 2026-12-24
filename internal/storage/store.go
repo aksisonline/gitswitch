@@ -100,6 +100,23 @@ type Prefs struct {
 	// AdvancedSettings shows every control on the Utilities and Settings tabs.
 	// Zero value = the simple view.
 	AdvancedSettings bool `json:"advanced_settings,omitempty"`
+	// UseConfigOnlyManaged tracks whether gitswitch itself enabled
+	// `git config --global user.useConfigOnly` so uninstall only unsets it if
+	// gitswitch set it.
+	UseConfigOnlyManaged bool `json:"use_config_only_managed,omitempty"`
+}
+
+// HasConfig reports whether a profile config file (config.yaml or legacy
+// profiles.json) exists on disk, distinguishing a brand-new install from a
+// user who deleted all profiles (config.yaml exists with profiles: []).
+func (s *Store) HasConfig() bool {
+	if _, err := os.Stat(s.yamlPath()); err == nil {
+		return true
+	}
+	if _, err := os.Stat(s.legacyJSONPath()); err == nil {
+		return true
+	}
+	return false
 }
 
 func (s *Store) prefsPath() string {
@@ -220,7 +237,7 @@ func (s *Store) Save(profiles []Profile) error {
 }
 
 func (s *Store) Add(nickname, userName, email, signKey, sshKey, ghUser string) error {
-	if err := ValidateProfile(nickname, userName, email, sshKey); err != nil {
+	if err := ValidateProfile(nickname, userName, email, sshKey, ghUser); err != nil {
 		return err
 	}
 	profiles, err := s.Load()
@@ -244,7 +261,7 @@ func (s *Store) Add(nickname, userName, email, signKey, sshKey, ghUser string) e
 }
 
 func (s *Store) Update(nickname string, updated Profile) error {
-	if err := ValidateProfile(updated.Nickname, updated.UserName, updated.Email, updated.SSHKey); err != nil {
+	if err := ValidateProfile(updated.Nickname, updated.UserName, updated.Email, updated.SSHKey, updated.GHUser); err != nil {
 		return err
 	}
 	profiles, err := s.Load()

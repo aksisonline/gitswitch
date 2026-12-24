@@ -7,6 +7,11 @@ Format: `[version] — date — summary`
 
 ## [Unreleased]
 
+### Bug Fixes
+- **Deleting your last profile no longer makes it reappear on the next launch** — both the UI and CLI now clear your global git identity (including duplicate entries in `.gitconfig`), clear stale repo pins, and stop re-importing your git config on startup.
+- **Deleting your last profile now warns you before pausing commits** — a plain-English warning with a toggleable technical view (`a` in the UI, `?` in the CLI, or `-y` / `--yes` to skip) explains that git won't guess a fallback name from your OS (`user.useConfigOnly = true`, which `gitswitch uninstall` cleans up if gitswitch set it).
+- **Profile mistakes are caught cleanly before leaving the form** — invalid GitHub usernames (such as names with spaces) are now rejected up front, edit errors show inline instead of discarding your changes, and `gh auth status` parsing ignores failed-login lines and Windows line endings.
+
 ## [v0.7.0] — 2026-12-23
 
 ### What's New

@@ -59,7 +59,7 @@ func (c *Config) SetSignKey(key string) error {
 	if key == "" {
 		// Best-effort unset — ignore "key not set" (exit 5) but surface real failures.
 		for _, k := range []string{"user.signingkey", "gpg.format"} {
-			if err := exec.Command("git", "config", c.scope(), "--unset", k).Run(); err != nil && !isUnsetNothingErr(err) {
+			if err := exec.Command("git", "config", c.scope(), "--unset-all", k).Run(); err != nil && !isUnsetNothingErr(err) {
 				return fmt.Errorf("unset %s: %w", k, err)
 			}
 		}
@@ -75,7 +75,7 @@ func (c *Config) SetSignKey(key string) error {
 		if err := exec.Command("git", "config", c.scope(), "gpg.format", "ssh").Run(); err != nil {
 			return fmt.Errorf("set gpg.format: %w", err)
 		}
-	} else if err := exec.Command("git", "config", c.scope(), "--unset", "gpg.format").Run(); err != nil && !isUnsetNothingErr(err) {
+	} else if err := exec.Command("git", "config", c.scope(), "--unset-all", "gpg.format").Run(); err != nil && !isUnsetNothingErr(err) {
 		return fmt.Errorf("unset gpg.format: %w", err)
 	}
 	if err := exec.Command("git", "config", c.scope(), "user.signingkey", key).Run(); err != nil {
@@ -88,7 +88,7 @@ func (c *Config) SetSignKey(key string) error {
 // scope falls back to whatever the next-wider one says. Used to undo a repo pin.
 func (c *Config) ClearIdentity() error {
 	for _, k := range []string{"user.name", "user.email", "user.signingkey", "gpg.format", "core.sshCommand"} {
-		if err := exec.Command("git", "config", c.scope(), "--unset", k).Run(); err != nil && !isUnsetNothingErr(err) {
+		if err := exec.Command("git", "config", c.scope(), "--unset-all", k).Run(); err != nil && !isUnsetNothingErr(err) {
 			return fmt.Errorf("unset %s: %w", k, err)
 		}
 	}
@@ -100,7 +100,7 @@ func (c *Config) ClearIdentity() error {
 func (c *Config) SetSSHKey(keyPath string) error {
 	if keyPath == "" {
 		// Best-effort unset — ignore "key not set" (exit 5) but surface real failures.
-		if err := exec.Command("git", "config", c.scope(), "--unset", "core.sshCommand").Run(); err != nil && !isUnsetNothingErr(err) {
+		if err := exec.Command("git", "config", c.scope(), "--unset-all", "core.sshCommand").Run(); err != nil && !isUnsetNothingErr(err) {
 			return fmt.Errorf("unset core.sshCommand: %w", err)
 		}
 		return nil
@@ -334,6 +334,28 @@ type GHAccount struct {
 	Active bool
 }
 
+// EnableUseConfigOnly sets global user.useConfigOnly=true so git refuses to
+// guess an author identity from OS metadata when no identity is configured.
+// Reports whether the setting changed.
+func EnableUseConfigOnly() (changed bool, err error) {
+	out, err := exec.Command("git", "config", "--global", "--bool", "user.useConfigOnly").Output()
+	if err == nil && strings.TrimSpace(string(out)) == "true" {
+		return false, nil
+	}
+	if err := exec.Command("git", "config", "--global", "user.useConfigOnly", "true").Run(); err != nil {
+		return false, fmt.Errorf("set user.useConfigOnly: %w", err)
+	}
+	return true, nil
+}
+
+// DisableUseConfigOnly removes global user.useConfigOnly. Missing keys are a no-op.
+func DisableUseConfigOnly() error {
+	if err := exec.Command("git", "config", "--global", "--unset-all", "user.useConfigOnly").Run(); err != nil && !isUnsetNothingErr(err) {
+		return fmt.Errorf("unset user.useConfigOnly: %w", err)
+	}
+	return nil
+}
+
 // ListGHUsers parses `gh auth status` for every logged-in account.
 // Returns nil when gh is missing or reports nothing.
 func ListGHUsers() []GHAccount {
@@ -344,22 +366,62 @@ func ListGHUsers() []GHAccount {
 	if err != nil && len(out) == 0 {
 		return nil
 	}
+	return parseGHAuthStatus(string(out))
+}
+
+func isGHStatusFailureLine(line string) bool {
+	if strings.Contains(line, "Failed to log in") {
+		return true
+	}
+	trimmed := strings.TrimSpace(line)
+	return strings.HasPrefix(trimmed, "X ") ||
+		strings.HasPrefix(trimmed, "✗") ||
+		strings.HasPrefix(trimmed, "!")
+}
+
+func isValidGHLogin(s string) bool {
+	if s == "" || s[0] == '-' {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		isAlphaNum := (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')
+		if !isAlphaNum && c != '.' && c != '_' && c != '-' {
+			return false
+		}
+	}
+	return true
+}
+
+func parseGHAuthStatus(output string) []GHAccount {
 	var users []GHAccount
-	lines := strings.Split(string(out), "\n")
+	rawLines := strings.Split(output, "\n")
+	lines := make([]string, len(rawLines))
+	for i, l := range rawLines {
+		lines[i] = strings.TrimSuffix(l, "\r")
+	}
 	for i, line := range lines {
+		if isGHStatusFailureLine(line) {
+			continue
+		}
+		isLoggedIn := strings.Contains(line, "Logged in to") && strings.Contains(line, " account ")
+		isLegacy := strings.Contains(line, "✓") && strings.Contains(line, " account ")
+		if !isLoggedIn && !isLegacy {
+			continue
+		}
 		// "  ✓ Logged in to github.com account <username> (keyring)"
 		// or older: "  ✓ account <username> ..."
 		fields := strings.Fields(line)
 		var login, host string
 		for j, f := range fields {
-			if f == "account" && j+1 < len(fields) {
+			if f == "account" && login == "" && j+1 < len(fields) {
 				login = fields[j+1]
 			}
-			if f == "to" && j+1 < len(fields) {
+			if f == "to" && host == "" && j+1 < len(fields) {
 				host = fields[j+1]
 			}
 		}
-		if login == "" {
+		if !isValidGHLogin(login) {
 			continue
 		}
 		if host == "" {
@@ -372,8 +434,8 @@ func ListGHUsers() []GHAccount {
 				active = true
 				break
 			}
-			// Next account line — stop scanning this block.
-			if strings.Contains(lines[k], " account ") || strings.Contains(lines[k], "Logged in") {
+			// Next account line or failure line — stop scanning this block.
+			if strings.Contains(lines[k], " account ") || strings.Contains(lines[k], "Logged in") || isGHStatusFailureLine(lines[k]) {
 				break
 			}
 		}

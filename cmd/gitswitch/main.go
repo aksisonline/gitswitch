@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -70,9 +71,6 @@ then walks you through connecting a GitHub account — nothing else to run first
 	SilenceUsage:      true,
 	ValidArgsFunction: completeNicknames,
 	RunE: func(cmd *cobra.Command, args []string) error {
-		if err := ensureInitialized(); err != nil {
-			return err
-		}
 		// Quick switch: gitswitch <nickname>
 		if len(args) == 1 {
 			if _, err := store.Get(args[0]); err != nil {
@@ -82,7 +80,7 @@ then walks you through connecting a GitHub account — nothing else to run first
 			return quickSwitch(args[0])
 		}
 		var whatsNewBody string
-		if profiles, _ := store.Load(); len(profiles) == 0 {
+		if profiles, _ := store.Load(); len(profiles) == 0 && !store.HasConfig() {
 			if err := ensurePrereqsBootstrap(); err != nil {
 				return err
 			}
@@ -388,19 +386,6 @@ func switchProfile(nickname string, quiet bool) error {
 	return nil
 }
 
-func ensureInitialized() error {
-	profiles, err := store.Load()
-	if err != nil {
-		return err
-	}
-	if len(profiles) == 0 {
-		// Try to import current git config silently as a convenience.
-		// If it fails, the TUI will show the welcome screen instead.
-		_ = store.ImportCurrent()
-	}
-	return nil
-}
-
 // ensurePrereqsBootstrap runs once, the first time gitswitch is invoked bare
 // on a machine with zero profiles, before the TUI wizard launches. It's the
 // same git/gh check-and-install `doctor` already does (reused, not
@@ -526,6 +511,39 @@ var listCmd = &cobra.Command{
 	},
 }
 
+func isInteractiveStdin() bool {
+	stat, err := os.Stdin.Stat()
+	return err == nil && stat.Mode()&os.ModeCharDevice != 0
+}
+
+func confirmLastProfileRemoval(nickname string) bool {
+	fmt.Printf("%s  '%s' is your only gitswitch profile.\n", styleWarn("⚠"), nickname)
+	fmt.Println("  • Your global git name, email, and keys will be cleared.")
+	fmt.Println("  • Git commits will pause safely until you add a profile — git won't guess a fallback name from your OS.")
+	fmt.Println("  • This profile stays deleted and won't reappear when you restart.")
+
+	reader := bufio.NewReader(os.Stdin)
+	for {
+		fmt.Printf("Delete your only profile '%s'? [y/N/? for details] ", nickname)
+		line, err := reader.ReadString('\n')
+		answer := strings.ToLower(strings.TrimSpace(line))
+		if answer == "?" {
+			fmt.Println("  • Unsets global user.name, user.email, user.signingkey, gpg.format, and core.sshCommand (--unset-all).")
+			fmt.Println("  • Sets user.useConfigOnly=true so git refuses commits instead of guessing your OS name/hostname.")
+			fmt.Println("  • Clears stale pins in history.json (repo-local .git/config and gh tokens stay untouched).")
+			fmt.Println("  • Keeps config.yaml empty (profiles: []) so restarts won't re-import ~/.gitconfig. 'gitswitch uninstall' removes useConfigOnly.")
+			if err != nil {
+				return false
+			}
+			continue
+		}
+		if answer == "y" || answer == "yes" {
+			return true
+		}
+		return false
+	}
+}
+
 var removeCmd = &cobra.Command{
 	Use:               "remove <nickname>",
 	Aliases:           []string{"rm", "delete"},
@@ -533,21 +551,50 @@ var removeCmd = &cobra.Command{
 	Args:              exactArgs(1),
 	ValidArgsFunction: completeNicknames,
 	RunE: func(cmd *cobra.Command, args []string) error {
+		yes, _ := cmd.Flags().GetBool("yes")
+		profiles, err := store.Load()
+		if err != nil {
+			return err
+		}
 		p, err := store.Get(args[0])
 		if err != nil {
 			return err
 		}
+		wasLast := len(profiles) == 1
+		detected := git.DetectActive(profiles)
+		wasActive := p.Active || (detected != nil && detected.Nickname == p.Nickname)
+
+		if wasLast && !yes && isInteractiveStdin() {
+			if !confirmLastProfileRemoval(p.Nickname) {
+				fmt.Println("Aborted.")
+				return nil
+			}
+		}
+
 		if err := store.Remove(args[0]); err != nil {
 			return err
 		}
+		_ = history.ClearProfile(args[0])
 		fmt.Printf("%s Profile '%s' removed\n", styleOK("✓"), args[0])
-		if p.Active {
+
+		if wasActive || wasLast {
 			// Nothing else is active now, so don't leave this identity behind in
 			// global git config where commits would keep using it.
 			if err := git.New(true).ClearIdentity(); err != nil {
 				return err
 			}
-			fmt.Printf("  It was the active profile — cleared its name, email and keys from global git config.\n  Run 'gitswitch switch <nickname>' to pick another.\n")
+			if changed, ucErr := git.EnableUseConfigOnly(); ucErr == nil && changed {
+				if prefs, err := store.LoadPrefs(); err == nil {
+					prefs.UseConfigOnlyManaged = true
+					_ = store.SavePrefs(prefs)
+				}
+			}
+			if wasLast {
+				fmt.Println("  Cleared global git identity — commits are paused safely (no OS-guessed fallback).")
+				fmt.Println("  Run 'gitswitch login' or 'gitswitch add' (or set git config manually) before committing.")
+			} else {
+				fmt.Printf("  It was the active profile — cleared its name, email and keys from global git config.\n  Run 'gitswitch switch <nickname>' to pick another.\n")
+			}
 		}
 		return nil
 	},
@@ -723,9 +770,6 @@ var pacmanCmd = &cobra.Command{
 	Long:   "Toggles arcade mode — a retro skin for the profile picker — and opens it. Run it again to turn it back off.",
 	Args:   noArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
-		if err := ensureInitialized(); err != nil {
-			return err
-		}
 		prefs, err := store.LoadPrefs()
 		if err != nil {
 			prefs = storage.Prefs{}
@@ -1395,6 +1439,16 @@ way you installed it (for Homebrew: brew uninstall gitswitch).`,
 			}
 		}
 
+		if prefs, err := store.LoadPrefs(); err == nil && prefs.UseConfigOnlyManaged {
+			if err := git.DisableUseConfigOnly(); err != nil {
+				fmt.Printf("  %s could not unset user.useConfigOnly: %v\n", warn, err)
+			} else {
+				prefs.UseConfigOnlyManaged = false
+				_ = store.SavePrefs(prefs)
+				fmt.Printf("%s Restored default git identity auto-detection (unset user.useConfigOnly)\n", ok)
+			}
+		}
+
 		fmt.Println("  Reload your shell (or open a new terminal) to complete removal.")
 		if inst := ver.DetectInstall(); inst.IsBrew() {
 			fmt.Println(styleDim("  To remove gitswitch itself: brew uninstall " + inst.Formula))
@@ -1602,6 +1656,7 @@ func main() {
 	addCmd.Flags().Bool("force", false, "Replace the profile if the nickname already exists")
 	addCmd.Flags().String("gh-user", "", "GitHub username, so the gh CLI switches account with the profile")
 	switchCmd.Flags().BoolP("quiet", "q", false, "Print nothing on success")
+	removeCmd.Flags().BoolP("yes", "y", false, "Skip confirmation prompt when removing your only profile")
 	currentCmd.Flags().Bool("short", false, "Output nickname and email tab-separated (for Starship and scripts)")
 	currentCmd.Flags().Bool("prompt", false, "Output nickname and theme color tab-separated (for shell prompt functions)")
 	currentCmd.Flags().Bool("json", false, "Output machine-readable JSON")

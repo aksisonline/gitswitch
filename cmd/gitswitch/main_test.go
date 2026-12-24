@@ -8,6 +8,7 @@ import (
 	"github.com/aksisonline/gitswitch/internal/credential"
 	"github.com/aksisonline/gitswitch/internal/git"
 	"github.com/aksisonline/gitswitch/internal/history"
+	"github.com/aksisonline/gitswitch/internal/storage"
 )
 
 func TestActiveAccountForHost(t *testing.T) {
@@ -209,4 +210,134 @@ func TestSwitchOverridesPinInCurrentRepo(t *testing.T) {
 	if err := recommendCmd.RunE(recommendCmd, nil); err == nil {
 		t.Errorf("expected recommendCmd to return errNoRecommendation when matching pin")
 	}
+}
+
+func TestRemoveActiveAndLastProfile(t *testing.T) {
+	st, _ := setupGuardTestEnv(t)
+	origStore := store
+	store = st
+	t.Cleanup(func() { store = origStore })
+
+	if err := st.Add("work", "Alice", "alice@work.com", "", "", ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := exec.Command("git", "config", "--global", "user.name", "Alice").Run(); err != nil {
+		t.Fatal(err)
+	}
+	if err := exec.Command("git", "config", "--global", "user.email", "alice@work.com").Run(); err != nil {
+		t.Fatal(err)
+	}
+
+	if removeCmd.Flags().Lookup("yes") == nil {
+		removeCmd.Flags().BoolP("yes", "y", false, "Skip confirmation prompt when removing your only profile")
+	}
+	if err := removeCmd.Flags().Set("yes", "true"); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = removeCmd.Flags().Set("yes", "false") })
+
+	if err := removeCmd.RunE(removeCmd, []string{"work"}); err != nil {
+		t.Fatalf("removeCmd.RunE: %v", err)
+	}
+
+	name, email, err := git.New(true).GetUser()
+	if err != nil {
+		t.Fatalf("GetUser: %v", err)
+	}
+	if name != "" || email != "" {
+		t.Errorf("expected global git user to be cleared, got %q <%s>", name, email)
+	}
+
+	out, err := exec.Command("git", "config", "--global", "--bool", "user.useConfigOnly").Output()
+	if err != nil || strings.TrimSpace(string(out)) != "true" {
+		t.Errorf("expected global user.useConfigOnly=true, got %q (err=%v)", strings.TrimSpace(string(out)), err)
+	}
+
+	prefs, err := st.LoadPrefs()
+	if err != nil {
+		t.Fatalf("LoadPrefs: %v", err)
+	}
+	if !prefs.UseConfigOnlyManaged {
+		t.Errorf("expected prefs.UseConfigOnlyManaged == true")
+	}
+	if !st.HasConfig() {
+		t.Errorf("expected st.HasConfig() == true")
+	}
+	profiles, err := st.Load()
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if len(profiles) != 0 {
+		t.Errorf("expected 0 profiles, got %d", len(profiles))
+	}
+}
+
+func TestUninstallUseConfigOnly(t *testing.T) {
+	if uninstallCmd.Flags().Lookup("shell") == nil {
+		uninstallCmd.Flags().String("shell", "", "Shell to clean up: zsh, bash or fish (default: auto-detect)")
+	}
+
+	t.Run("managed useConfigOnly is unset", func(t *testing.T) {
+		st, _ := setupGuardTestEnv(t)
+		origStore := store
+		store = st
+		t.Cleanup(func() { store = origStore })
+		t.Setenv("SHELL", "/bin/bash")
+
+		if err := exec.Command("git", "config", "--global", "user.useConfigOnly", "true").Run(); err != nil {
+			t.Fatal(err)
+		}
+		if err := st.SavePrefs(storage.Prefs{UseConfigOnlyManaged: true}); err != nil {
+			t.Fatal(err)
+		}
+
+		if err := uninstallCmd.Flags().Set("shell", "bash"); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = uninstallCmd.Flags().Set("shell", "") })
+
+		if err := uninstallCmd.RunE(uninstallCmd, nil); err != nil {
+			t.Fatalf("uninstallCmd.RunE: %v", err)
+		}
+
+		if out, err := exec.Command("git", "config", "--global", "--bool", "user.useConfigOnly").Output(); err == nil {
+			t.Errorf("expected user.useConfigOnly to be unset, got %q", strings.TrimSpace(string(out)))
+		}
+		prefs, err := st.LoadPrefs()
+		if err != nil {
+			t.Fatalf("LoadPrefs: %v", err)
+		}
+		if prefs.UseConfigOnlyManaged {
+			t.Errorf("expected prefs.UseConfigOnlyManaged == false")
+		}
+	})
+
+	t.Run("user-configured useConfigOnly is preserved", func(t *testing.T) {
+		st, _ := setupGuardTestEnv(t)
+		origStore := store
+		store = st
+		t.Cleanup(func() { store = origStore })
+		t.Setenv("SHELL", "/bin/bash")
+
+		if err := exec.Command("git", "config", "--global", "user.useConfigOnly", "true").Run(); err != nil {
+			t.Fatal(err)
+		}
+		if err := st.SavePrefs(storage.Prefs{UseConfigOnlyManaged: false}); err != nil {
+			t.Fatal(err)
+		}
+
+		if err := uninstallCmd.Flags().Set("shell", "bash"); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = uninstallCmd.Flags().Set("shell", "") })
+
+		if err := uninstallCmd.RunE(uninstallCmd, nil); err != nil {
+			t.Fatalf("uninstallCmd.RunE: %v", err)
+		}
+
+		out, err := exec.Command("git", "config", "--global", "--bool", "user.useConfigOnly").Output()
+		if err != nil || strings.TrimSpace(string(out)) != "true" {
+			t.Errorf("expected user.useConfigOnly to remain true, got %q (err=%v)", strings.TrimSpace(string(out)), err)
+		}
+	})
 }
