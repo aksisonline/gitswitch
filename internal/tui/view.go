@@ -8,6 +8,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/aksisonline/gitswitch/internal/git"
+	"github.com/charmbracelet/x/ansi"
 )
 
 const brandName = "Gitswitch"
@@ -345,23 +346,106 @@ func (m Model) drawForm(c *canvas, subtitle string) {
 	c.footer(m, pairs)
 }
 
+func wrapDeleteLines(text string, maxW int, style lipgloss.Style) []string {
+	if maxW < 8 {
+		maxW = 8
+	}
+	wrapped := ansi.Wordwrap(text, maxW, "")
+	raw := strings.Split(wrapped, "\n")
+	out := make([]string, 0, len(raw))
+	for _, l := range raw {
+		out = append(out, style.Render(l))
+	}
+	return out
+}
+
 func (m Model) drawDeleteConfirm(c *canvas) {
 	m.header(c, "Delete Profile", "")
 	c.gap()
 	if len(m.profiles) > 0 && m.cursor < len(m.profiles) {
 		p := m.profiles[m.cursor]
-		title, body := fmt.Sprintf("Delete '%s'?", p.Nickname), "This cannot be undone."
-		if m.arcadeMode {
-			title, body = fmt.Sprintf("GAME OVER?  '%s'", p.Nickname), "THIS ACTION CANNOT BE UNDONE."
-		}
 		chip := lipgloss.NewStyle().Background(colorRed).Foreground(Color("0")).Bold(true).Padding(0, 1).Render("WARNING")
+		wrapW := c.w - 4
+		if wrapW < 8 {
+			wrapW = 8
+		}
+		isLast := len(m.profiles) == 1
+		isActive := m.isActiveProfile(p)
+
+		var title string
+		switch {
+		case isLast && c.d == dTight:
+			title = fmt.Sprintf("Delete '%s' (last)?", p.Nickname)
+		case isLast:
+			title = fmt.Sprintf("Delete your last profile '%s'?", p.Nickname)
+		case m.arcadeMode:
+			title = fmt.Sprintf("GAME OVER?  '%s'", p.Nickname)
+		default:
+			title = fmt.Sprintf("Delete '%s'?", p.Nickname)
+		}
+
 		c.add("  " + chip + "  " + styleDeleteTitle.Render(title))
 		c.add("  " + styleCurrent.Render(p.UserName+"  ·  "+p.Email))
 		c.gap()
-		c.add("  " + styleBrand.Render(body))
+
+		switch {
+		case isLast:
+			if c.d == dTight {
+				if m.deleteShowDetails {
+					c.add("  " + styleBrand.Render("--unset-all global keys; useConfigOnly=true."))
+					c.add("  " + styleBrand.Render("Clears pins; keeps config.yaml empty."))
+				} else {
+					c.add("  " + styleBrand.Render("Clears git identity & pauses commits."))
+					c.add("  " + styleBrand.Render("Won't reappear on restart."))
+				}
+			} else {
+				var bullets []string
+				if m.deleteShowDetails {
+					bullets = []string{
+						"• Unsets global user.name, user.email, user.signingkey, gpg.format, and core.sshCommand (--unset-all).",
+						"• Sets user.useConfigOnly=true so git refuses commits instead of guessing your OS name/hostname.",
+						"• Clears stale pins in history.json (repo-local .git/config and gh tokens stay untouched).",
+						"• Keeps config.yaml empty (profiles: []) so restarts won't re-import ~/.gitconfig. 'gitswitch uninstall' removes useConfigOnly.",
+					}
+				} else {
+					bullets = []string{
+						"• Your global git name, email, and keys will be cleared.",
+						"• Git commits will pause safely until you add a profile — git won't guess a fallback name from your OS.",
+						"• This profile stays deleted and won't reappear when you restart.",
+					}
+				}
+				for _, b := range bullets {
+					for _, l := range wrapDeleteLines(b, wrapW, styleBrand) {
+						c.add("  " + l)
+					}
+				}
+			}
+		case isActive:
+			if c.d == dTight {
+				c.add("  " + styleBrand.Render("Global git identity will be cleared."))
+			} else {
+				for _, l := range wrapDeleteLines("Global git identity will be cleared — switch to another profile afterwards.", wrapW, styleBrand) {
+					c.add("  " + l)
+				}
+			}
+		default:
+			body := "This cannot be undone."
+			if m.arcadeMode {
+				body = "THIS ACTION CANNOT BE UNDONE."
+			}
+			c.add("  " + styleBrand.Render(body))
+		}
 	}
 	c.gap()
-	c.footer(m, [][2]string{{"y", "confirm delete"}, {"n / esc", "cancel"}})
+	pairs := [][2]string{{"y", "confirm delete"}, {"n / esc", "cancel"}}
+	if len(m.profiles) == 1 {
+		if m.deleteShowDetails {
+			pairs = append(pairs, [2]string{"a", "simple"})
+		} else {
+			pairs = append(pairs, [2]string{"a", "details"})
+		}
+	}
+	c.footer(m, pairs)
 }
 
 func (m Model) drawTips(c *canvas) {

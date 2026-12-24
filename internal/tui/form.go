@@ -5,6 +5,7 @@ import (
 
 	"charm.land/huh/v2"
 	"charm.land/lipgloss/v2"
+	"github.com/aksisonline/gitswitch/internal/storage"
 )
 
 // profileFormData is heap-allocated and pointed to by Model so that huh's
@@ -18,18 +19,11 @@ type profileFormData struct {
 	ghUser   string
 }
 
-func required(label string) func(string) error {
+func validateTrimmed(fn func(string) error) func(string) error {
 	return func(s string) error {
-		if strings.TrimSpace(s) == "" {
-			return errRequired{label}
-		}
-		return nil
+		return fn(strings.TrimSpace(s))
 	}
 }
-
-type errRequired struct{ label string }
-
-func (e errRequired) Error() string { return e.label + " is required" }
 
 // huhTheme builds a huh theme from the current (already theme-applied) color
 // vars so forms match the active palette / arcade skin.
@@ -79,33 +73,35 @@ func newProfileForm(d *profileFormData, edit bool, width, height int) *huh.Form 
 				Description("A label for this identity — not written to git.").
 				Placeholder("personal").
 				Value(&d.nickname).
-				Validate(required("Nickname")),
+				Validate(validateTrimmed(storage.ValidateNickname)),
 			huh.NewInput().
 				Key("userName").
 				Title("Name").
 				Description("git user.name — the author name on your commits.").
 				Placeholder("Ada Lovelace").
 				Value(&d.userName).
-				Validate(required("Name")),
+				Validate(validateTrimmed(storage.ValidateUserName)),
 			huh.NewInput().
 				Key("email").
 				Title("Email").
 				Description("git user.email — the author email on your commits.").
 				Placeholder("ada@example.com").
 				Value(&d.email).
-				Validate(required("Email")),
+				Validate(validateTrimmed(storage.ValidateEmail)),
 			huh.NewInput().
 				Key("ghUser").
 				Title("GitHub username").
 				Description("Optional — used to switch the active gh CLI account.").
 				Placeholder("optional").
-				Value(&d.ghUser),
+				Value(&d.ghUser).
+				Validate(validateTrimmed(storage.ValidateGHUser)),
 			huh.NewInput().
 				Key("sshKey").
 				Title("SSH key path").
 				Description("Optional — sets core.sshCommand, e.g. ~/.ssh/id_work.").
 				Placeholder("optional").
-				Value(&d.sshKey),
+				Value(&d.sshKey).
+				Validate(validateTrimmed(storage.ValidateSSHKey)),
 			huh.NewInput().
 				Key("signKey").
 				Title("Signing key").

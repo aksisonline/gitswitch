@@ -26,7 +26,7 @@ Flags mean the same thing on every command that has them:
 | Flag | Meaning | On |
 |---|---|---|
 | `--json` | Machine-readable output | `list` `current` `version` `doctor` `guard status` `xcode status` |
-| `-y`, `--yes` | Don't ask, just do it | `shell` `doctor` `reauthor` `beta` `stable` |
+| `-y`, `--yes` | Don't ask, just do it | `remove` `shell` `doctor` `reauthor` `beta` `stable` |
 | `--dry-run` | Show what would happen, change nothing | `upgrade` `beta` `stable` `xcode sync` |
 | `-q`, `--quiet` | Print nothing on success | `switch` |
 
@@ -165,10 +165,12 @@ Prints `No active profile` if nothing has been applied yet.
 ## `remove`
 
 ```bash
-gitswitch remove <nickname>
+gitswitch remove <nickname> [-y | --yes]
 ```
 
-Deletes the account. Does **not** revert git config that was applied while it was active, and doesn't revoke anything on GitHub. Any history entries under that nickname stay behind harmlessly.
+Deletes the account and drops any stale repo pins for it in `history.json`. When removing the active profile (or your only profile), it clears its name, email, signing key, and SSH key from your global git config (including duplicate entries) and sets `user.useConfigOnly = true` so Git pauses commits instead of guessing a fallback name from your OS (`gitswitch uninstall` removes that setting if gitswitch enabled it).
+
+Removing your only profile warns you first — press `?` for technical details, or pass `-y` / `--yes` to skip the prompt — and leaves `config.yaml` empty so it doesn't reappear on restart. Nothing is revoked on GitHub's side (tokens stay in `gh`).
 
 ## `init`
 
@@ -176,7 +178,7 @@ Deletes the account. Does **not** revert git config that was applied while it wa
 gitswitch init
 ```
 
-Imports your current `--global` `user.name` / `user.email` as an account named `default`. Runs automatically on first use if you have no accounts.
+Imports your current `--global` `user.name` / `user.email` as an account named `default`.
 
 ---
 
@@ -256,7 +258,7 @@ Safe to re-run — everything lives between `# gitswitch` markers and gets repla
 gitswitch uninstall [--shell <zsh|bash|fish>]
 ```
 
-Removes the shell integration block (or oh-my-zsh plugin), unregisters the HTTPS credential helper, and removes the `gh` wrapper — whichever were installed. Your accounts are left alone. Reload your shell to finish.
+Removes the shell integration block (or oh-my-zsh plugin), unregisters the HTTPS credential helper, removes the `gh` wrapper, and unsets `user.useConfigOnly` if gitswitch turned it on — whichever were installed. Your accounts are left alone. Reload your shell to finish.
 
 ## `doctor`
 

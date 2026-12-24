@@ -361,3 +361,81 @@ func TestLoadMissingFile(t *testing.T) {
 		t.Error("expected error reading nonexistent file")
 	}
 }
+
+// ── ClearProfile ─────────────────────────────────────────────────────────────
+
+func TestClearProfile(t *testing.T) {
+	tmp := t.TempDir()
+	missingPath := filepath.Join(tmp, "missing.json")
+
+	// Clearing a nonexistent file is a no-op.
+	if err := clearProfileAt(missingPath, "work"); err != nil {
+		t.Fatalf("clearProfileAt on missing file: %v", err)
+	}
+	if _, err := os.Stat(missingPath); !os.IsNotExist(err) {
+		t.Fatalf("expected missing file not to be created, stat err=%v", err)
+	}
+
+	path := filepath.Join(tmp, "history.json")
+	const repoA = "git@github.com:org/repo-a.git"
+	const repoB = "git@github.com:org/repo-b.git"
+	const repoC = "git@github.com:org/repo-c.git"
+
+	h := newHistory(map[string]RepoHistory{
+		repoA: rh("work", map[string]int{"work": 5, "personal": 2}),
+		repoB: rh("personal", map[string]int{"work": 1, "personal": 4}),
+		repoC: rh("", map[string]int{"personal": 3}),
+	})
+	if err := saveToPath(h, path); err != nil {
+		t.Fatal(err)
+	}
+
+	// Clears Pinned and Identities[nickname] across multiple repos while preserving others.
+	if err := clearProfileAt(path, "work"); err != nil {
+		t.Fatalf("clearProfileAt: %v", err)
+	}
+
+	got, err := loadFromPath(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Repos[repoA].Pinned != "" {
+		t.Errorf("repoA pinned = %q, want empty", got.Repos[repoA].Pinned)
+	}
+	if _, exists := got.Repos[repoA].Identities["work"]; exists {
+		t.Errorf("repoA still has 'work' count")
+	}
+	if got.Repos[repoA].Identities["personal"] != 2 {
+		t.Errorf("repoA personal count = %d, want 2", got.Repos[repoA].Identities["personal"])
+	}
+
+	if got.Repos[repoB].Pinned != "personal" {
+		t.Errorf("repoB pinned = %q, want 'personal'", got.Repos[repoB].Pinned)
+	}
+	if _, exists := got.Repos[repoB].Identities["work"]; exists {
+		t.Errorf("repoB still has 'work' count")
+	}
+	if got.Repos[repoB].Identities["personal"] != 4 {
+		t.Errorf("repoB personal count = %d, want 4", got.Repos[repoB].Identities["personal"])
+	}
+
+	if got.Repos[repoC].Pinned != "" || got.Repos[repoC].Identities["personal"] != 3 {
+		t.Errorf("repoC unexpectedly modified: %+v", got.Repos[repoC])
+	}
+
+	// Calling again when nothing matches does not rewrite or error.
+	beforeInfo, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := clearProfileAt(path, "work"); err != nil {
+		t.Fatalf("second clearProfileAt: %v", err)
+	}
+	afterInfo, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !os.SameFile(beforeInfo, afterInfo) {
+		t.Errorf("expected file not to be rewritten when nothing matched")
+	}
+}

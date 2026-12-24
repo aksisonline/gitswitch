@@ -98,9 +98,14 @@ From the CLI:
 
 ```bash
 gitswitch remove work
+gitswitch remove work --yes   # skip confirmation on your last profile
 ```
 
-That deletes the profile. It does **not** rewind any git config that was applied while it was active, and it doesn't revoke anything on GitHub's side.
+Deleting a profile removes it from `config.yaml` and drops any stale repo pins for it in `history.json`. If you remove the active profile (or your only profile), gitswitch also clears its `user.name`, `user.email`, signing key, and SSH key from your global git config (including any duplicate entries) and sets `user.useConfigOnly = true` so Git pauses commits instead of guessing a fallback name from your OS (`gitswitch uninstall` removes that setting if gitswitch enabled it).
+
+Removing your only profile warns you first in both the UI (press `a` for technical details) and the CLI (press `?` for details, or pass `-y` / `--yes` to skip the prompt), and leaves `config.yaml` empty so the profile doesn't reappear on restart.
+
+Nothing is revoked on GitHub's side — your tokens stay safe in `gh`.
 
 ## Importing what you already have
 

@@ -315,3 +315,43 @@ func TestMouseHitsWhatIsRendered(t *testing.T) {
 		}
 	}
 }
+
+func TestDeleteConfirmLastProfileFitsEverySize(t *testing.T) {
+	sizes := [][2]int{
+		{minTermW, minTermH}, {50, 16}, {60, 20}, {66, 24}, {80, 24}, {90, 12}, {100, 30}, {120, 40}, {200, 60},
+	}
+	for _, arcade := range []bool{false, true} {
+		for _, details := range []bool{false, true} {
+			for _, size := range sizes {
+				m := screenModel(t, StateDeleteConfirm, 0, size[0], size[1], arcade)
+				m.profiles = testProfiles[:1]
+				m.cursor = 0
+				m.deleteShowDetails = details
+				view := m.View().Content
+				lines := strings.Split(view, "\n")
+				if len(lines) > size[1] {
+					t.Errorf("arcade=%v details=%v size=%v: %d rows > terminal height %d",
+						arcade, details, size, len(lines), size[1])
+				}
+				for i, line := range lines {
+					if w := lipgloss.Width(line); w > size[0] {
+						t.Errorf("arcade=%v details=%v size=%v line %d: width %d > terminal width %d\n%q",
+							arcade, details, size, i, w, size[0], ansi.Strip(line))
+					}
+				}
+				if !arcade && size == [2]int{80, 24} {
+					plain := ansi.Strip(view)
+					if !details {
+						if !strings.Contains(plain, "won't guess a fallback name") || !strings.Contains(plain, "details") {
+							t.Errorf("simple 80x24 view missing expected copy:\n%s", plain)
+						}
+					} else {
+						if !strings.Contains(plain, "useConfigOnly=true") || !strings.Contains(plain, "--unset-all") || !strings.Contains(plain, "simple") {
+							t.Errorf("advanced 80x24 view missing expected copy:\n%s", plain)
+						}
+					}
+				}
+			}
+		}
+	}
+}

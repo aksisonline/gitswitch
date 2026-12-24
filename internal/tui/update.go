@@ -695,6 +695,7 @@ func (m Model) updateForm(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if m.state == StateEdit {
 				m.form = nil
 				m.formData = nil
+				m.deleteShowDetails = false
 				m.state = StateDeleteConfirm
 				return m, nil
 			}
@@ -839,8 +840,15 @@ func (m Model) updateDelete(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case "y", "Y":
 			return m.confirmDelete()
 		case "n", "N", "esc":
+			m.deleteShowDetails = false
 			m.state = StateEdit
 			return m, m.openProfileForm(true, m.formFields)
+		case "a", "A":
+			if len(m.profiles) == 1 {
+				m.deleteShowDetails = !m.deleteShowDetails
+			}
+		case "ctrl+c":
+			return m, tea.Quit
 		}
 	}
 	return m, nil
@@ -849,12 +857,26 @@ func (m Model) updateDelete(msg tea.Msg) (tea.Model, tea.Cmd) {
 // confirmDelete removes the profile under the cursor. Shared by the "y" key
 // and the delete-confirm dialog's mouse button.
 func (m Model) confirmDelete() (tea.Model, tea.Cmd) {
-	if len(m.profiles) > 0 {
-		nick := m.profiles[m.cursor].Nickname
-		if err := m.store.Remove(nick); err != nil {
+	m.deleteShowDetails = false
+	if len(m.profiles) > 0 && m.cursor >= 0 && m.cursor < len(m.profiles) {
+		target := m.profiles[m.cursor]
+		wasLast := len(m.profiles) == 1
+		wasActive := m.isActiveProfile(target)
+		if err := m.store.Remove(target.Nickname); err != nil {
 			m.statusMsg = fmt.Sprintf("error: %v", err)
 			m.statusIsErr = true
 		} else {
+			_ = history.ClearProfile(target.Nickname)
+			var clearErr error
+			if wasActive || wasLast {
+				clearErr = git.New(true).ClearIdentity()
+				if clearErr == nil {
+					if changed, ucErr := git.EnableUseConfigOnly(); ucErr == nil && changed {
+						m.useConfigOnlyManaged = true
+						_ = m.savePrefs()
+					}
+				}
+			}
 			profiles, loadErr := m.store.Load()
 			if loadErr != nil {
 				m.statusMsg = fmt.Sprintf("error: %v", loadErr)
@@ -862,11 +884,24 @@ func (m Model) confirmDelete() (tea.Model, tea.Cmd) {
 			} else {
 				m.profiles = profiles
 				m.active = git.DetectActive(profiles)
-				if m.cursor >= len(m.profiles) && m.cursor > 0 {
-					m.cursor--
+				m.refreshRepoScope()
+				if m.cursor >= len(m.profiles) {
+					m.cursor = max(0, len(m.profiles)-1)
 				}
-				m.statusMsg = fmt.Sprintf("deleted '%s'", nick)
-				m.statusIsErr = false
+				switch {
+				case (wasActive || wasLast) && clearErr != nil:
+					m.statusMsg = fmt.Sprintf("deleted '%s', but failed to clear global git config: %v", target.Nickname, clearErr)
+					m.statusIsErr = true
+				case wasLast:
+					m.statusMsg = fmt.Sprintf("deleted '%s' — global git identity cleared; commits paused safely", target.Nickname)
+					m.statusIsErr = false
+				case wasActive:
+					m.statusMsg = fmt.Sprintf("deleted '%s' — global git identity cleared; pick another profile", target.Nickname)
+					m.statusIsErr = false
+				default:
+					m.statusMsg = fmt.Sprintf("deleted '%s'", target.Nickname)
+					m.statusIsErr = false
+				}
 			}
 		}
 	}
@@ -1344,8 +1379,12 @@ func (m Model) handleMouse(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
 			return m.confirmDelete()
 		}
 		if hitLabel("cancel") {
+			m.deleteShowDetails = false
 			m.state = StateEdit
 			return m, m.openProfileForm(true, m.formFields)
+		}
+		if len(m.profiles) == 1 && (hitLabel("details") || hitLabel("simple")) {
+			m.deleteShowDetails = !m.deleteShowDetails
 		}
 		return m, nil
 

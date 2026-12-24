@@ -90,7 +90,13 @@ func saveToPath(h *History, path string) error {
 		os.Remove(tmpName)
 		return err
 	}
-	return os.Rename(tmpName, path)
+	if err := os.Rename(tmpName, path); err != nil {
+		// On Windows, Rename fails when the destination already exists.
+		// Remove dest and retry once.
+		_ = os.Remove(path)
+		return os.Rename(tmpName, path)
+	}
+	return nil
 }
 
 // Save writes history to the default path atomically (temp file + rename) to
@@ -266,6 +272,62 @@ func Unpin(repoKey string) error {
 		rh.Pinned = ""
 		h.Repos[repoKey] = rh
 		return saveToPath(h, path)
+	})
+}
+
+// clearProfileAt removes any pin and usage counts for nickname across all repos
+// in histPath, writing the file only if changes were made.
+func clearProfileAt(histPath, nickname string) error {
+	if nickname == "" {
+		return nil
+	}
+	h, err := loadFromPath(histPath)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil
+		}
+		return err
+	}
+	changed := false
+	for k, rh := range h.Repos {
+		repoChanged := false
+		if rh.Pinned == nickname {
+			rh.Pinned = ""
+			repoChanged = true
+		}
+		if _, exists := rh.Identities[nickname]; exists {
+			delete(rh.Identities, nickname)
+			repoChanged = true
+		}
+		if repoChanged {
+			h.Repos[k] = rh
+			changed = true
+		}
+	}
+	if !changed {
+		return nil
+	}
+	return saveToPath(h, histPath)
+}
+
+// ClearProfile removes any pin and usage counts for nickname across all repos
+// in history.json.
+func ClearProfile(nickname string) error {
+	if nickname == "" {
+		return nil
+	}
+	dir, err := configDir()
+	if err != nil {
+		return err
+	}
+	if _, err := os.Stat(dir); err != nil {
+		if os.IsNotExist(err) {
+			return nil
+		}
+		return err
+	}
+	return withLock(dir, func() error {
+		return clearProfileAt(filepath.Join(dir, "history.json"), nickname)
 	})
 }
 
