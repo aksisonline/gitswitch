@@ -7,6 +7,7 @@
 <p align="center">
   <a href="https://github.com/aksisonline/gitswitch/releases"><img src="https://shieldcn.dev/github/release/aksisonline/gitswitch.svg" alt="Latest release"></a>
   <a href="LICENSE"><img src="https://shieldcn.dev/github/license/aksisonline/gitswitch.svg" alt="License"></a>
+  <a href="https://www.opensourcealternatives.to"><img src="https://www.opensourcealternatives.to/badge-osa.svg" alt="As seen on Open Source Alternatives" height="20"></a>
 </p>
 
 Manage your git identities without touching config files. Switch the name, email, SSH key, and GitHub account used for your commits — instantly. Docs live at the [site](https://gitswitch.dev); this repo's `docs/` is their source.
